@@ -55,6 +55,10 @@ export interface HarnessOptions {
   readonly paths?: ScriptedPathPolicy;
   readonly copyPaths?: RevisionSuffixCopyPath;
   readonly chunkSize?: number;
+  /** The server takes content inside a push, up to these limits. Absent: it takes none. */
+  readonly inlineContent?: { readonly maxContentBytes: number; readonly maxRequestBytes: number };
+  /** The server answers many contents in one download, up to these limits. Absent: one at a time. */
+  readonly downloadMany?: { readonly maxContents: number; readonly maxBytes: number };
   readonly retentionIntervalMs?: number;
   readonly deviceStateIntervalMs?: number;
   /** Leave the vault unopened and the device records absent. */
@@ -99,6 +103,8 @@ export class Harness {
       cryptoPort: PORT,
       liveUpdateConnection: LIVE,
       ...(options.chunkSize === undefined ? {} : { chunkSize: options.chunkSize }),
+      ...(options.inlineContent === undefined ? {} : { inlineContent: options.inlineContent }),
+      ...(options.downloadMany === undefined ? {} : { downloadMany: options.downloadMany }),
       ...(options.retentionIntervalMs === undefined
         ? {}
         : { retentionIntervalMs: options.retentionIntervalMs }),

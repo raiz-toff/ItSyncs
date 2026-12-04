@@ -56,6 +56,8 @@ before(async () => {
         : path.join(folder, "run", "sock"),
     ITSYNCS_PUBLIC_URL: address,
     ITSYNCS_WEB_DIR: WEB,
+    // No test asks GitHub anything.
+    ITSYNCS_UPDATE_CHECK: "no",
     // The page asks the server for little. Nothing here is slowed down by it.
     ITSYNCS_LOG_LEVEL: "info",
   };
@@ -347,7 +349,10 @@ test("a forgotten password is set anew with a recovery code, and with the server
   assert.ok(!printed.includes(code), "the code is in no log");
   await page.click("button", "Forgot password?");
   await page.click("button", "I have a code from the server");
-  await shows(page, "docker exec itsyncs reset-code");
+  // This server was started directly, so the command is the server's own, without Docker.
+  await shows(page, "itsyncs reset-code");
+  await shows(page, "Here itsyncs is the server's own command");
+  assert.doesNotMatch(await text(page), /docker exec/);
   await fill(page, "code", code);
   await fill(page, "password", "the fourth password");
   await fill(page, "again", "the fourth password");

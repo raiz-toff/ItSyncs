@@ -4,6 +4,7 @@
  */
 import { randomBytes } from "node:crypto";
 import { type DeviceEffect, type DeviceInput, deviceMachine } from "@obsidockd/device-core";
+import { withAttachedContents } from "@obsidockd/device-core/attach";
 import {
   emptyDeviceTables,
   InMemoryDeviceIdentity,
@@ -44,6 +45,8 @@ export interface HeadlessOptions {
   readonly rules?: ServerRules;
   /** The home of a device that ran before, which this one goes on from. */
   readonly home?: DeviceHome;
+  /** True: the device sends and asks for small contents in batches, where the server can. */
+  readonly batching?: boolean;
 }
 
 export class HeadlessDevice {
@@ -86,6 +89,7 @@ export class HeadlessDevice {
       versions: defaultVersionRegistry(),
       vault: paired.vault,
       softwareVersion: "headless",
+      ...(options.batching === true ? { batching: true } : {}),
     } as Parameters<typeof deviceMachine.start>[0]);
   }
 
@@ -247,11 +251,13 @@ export class HeadlessDevice {
       case "send":
         if (effect.request.kind === "pull") this.pulls.push(Date.now());
         this.#timer("reply", effect.replyTimeoutMs, effect.id);
-        void this.#exchange(effect.request).then((response) => {
-          this.#give(
-            response === null ? { kind: "connection-lost" } : { kind: "response", response },
-          );
-        });
+        void withAttachedContents(effect, (hash) => this.#store.readStaged(hash))
+          .then((request) => this.#exchange(request))
+          .then((response) => {
+            this.#give(
+              response === null ? { kind: "connection-lost" } : { kind: "response", response },
+            );
+          });
         return null;
       case "transfer":
         this.#timer("reply", effect.replyTimeoutMs, effect.id);

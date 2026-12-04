@@ -15,6 +15,7 @@ import {
   unlinkSync,
   writeSync,
 } from "node:fs";
+import { open } from "node:fs/promises";
 import path from "node:path";
 import type { ContentHash } from "@obsidockd/protocol";
 import { fileErrorCode } from "./errors.js";
@@ -67,6 +68,35 @@ export interface StoreIo {
   remove(name: string): void;
   flushFile(name: string): void;
   flushDirectory(directory: string): void;
+  /**
+   * `flushFile` for several files, asked for together, which a disk answers far sooner than one
+   * after the other. Resolves once every one of them is flushed. Absent: each is flushed in turn.
+   */
+  flushFiles?(names: readonly string[]): Promise<void>;
+  /**
+   * `rename` and nothing more: the new name stays volatile until `flushNames`. (`rename` itself
+   * flushes the renamed file on Windows, which cannot flush a directory.)
+   */
+  renameOnly?(from: string, to: string): void;
+  /**
+   * Makes the names of renamed files durable, asked for together: on Windows by flushing each file,
+   * elsewhere by flushing each directory that holds one of them, once.
+   */
+  flushNames?(names: readonly string[]): Promise<void>;
+}
+
+/** How many flushes are asked of the disk at once. */
+const FLUSHES_AT_ONCE = 16;
+
+/** Runs `work` for each item, at most `FLUSHES_AT_ONCE` at a time. The first failure is thrown. */
+async function together<T>(items: readonly T[], work: (item: T) => Promise<void>): Promise<void> {
+  let next = 0;
+  const lane = async (): Promise<void> => {
+    for (let at = next++; at < items.length; at = next++) await work(items[at] as T);
+  };
+  const lanes = Array.from({ length: Math.min(FLUSHES_AT_ONCE, items.length) }, lane);
+  const ended = await Promise.allSettled(lanes);
+  for (const end of ended) if (end.status === "rejected") throw end.reason;
 }
 
 const COPY_BYTES = 1 << 20;
@@ -277,7 +307,7 @@ export class NodeStoreIo implements StoreIo {
     }
   }
 
-  rename(from: string, to: string): void {
+  #renameWithRetries(from: string, to: string): void {
     for (let tries = 1; ; tries++) {
       try {
         renameSync(this.#at(from), this.#at(to));
@@ -290,8 +320,45 @@ export class NodeStoreIo implements StoreIo {
         Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RENAME_WAIT_MS);
       }
     }
+  }
+
+  rename(from: string, to: string): void {
+    this.#renameWithRetries(from, to);
     // Windows cannot flush a directory. Flushing the renamed file is the nearest it offers.
     if (this.#windows) this.#flushIfWritable(to);
+  }
+
+  renameOnly(from: string, to: string): void {
+    this.#renameWithRetries(from, to);
+  }
+
+  async flushFiles(names: readonly string[]): Promise<void> {
+    await together(names, (name) => this.#flushLater(name, this.#windows ? "r+" : "r"));
+  }
+
+  async flushNames(names: readonly string[]): Promise<void> {
+    if (this.#windows) {
+      await together(names, async (name) => {
+        try {
+          await this.#flushLater(name, "r+");
+        } catch (error) {
+          // As `rename` does: a file that cannot be opened for writing is not the store's to flush.
+          if (fileErrorCode(error) === null) throw error;
+        }
+      });
+      return;
+    }
+    const directories = [...new Set(names.map((name) => directoryOf(name)))];
+    await together(directories, (directory) => this.#flushLater(directory, "r"));
+  }
+
+  async #flushLater(name: string, flags: "r" | "r+"): Promise<void> {
+    const handle = await open(this.#at(name), flags);
+    try {
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
   }
 
   remove(name: string): void {

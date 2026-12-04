@@ -208,6 +208,46 @@ test("forwarded headers are believed only from a trusted proxy", () => {
   assert.equal(originOf(undefined, {}, trusted).secure, false);
 });
 
+test("a trusted proxy's wss counts as https on the request that opens a WebSocket, and nowhere else", () => {
+  const trusted = parseProxies(["10.0.0.0/8"]);
+  const opens = { connection: "Upgrade", upgrade: "websocket" };
+  const secure = (peer: string, headers: Record<string, string>): boolean =>
+    originOf(peer, headers, trusted).secure;
+  // Traefik's words for a WebSocket, from a trusted proxy.
+  assert.equal(secure("10.0.0.2", { ...opens, "x-forwarded-proto": "wss" }), true);
+  assert.equal(secure("10.0.0.2", { ...opens, "x-forwarded-proto": "WSS" }), true);
+  assert.equal(
+    secure("10.0.0.2", {
+      connection: "keep-alive, Upgrade",
+      upgrade: "WebSocket",
+      "x-forwarded-proto": "wss",
+    }),
+    true,
+  );
+  // ws is plain HTTP, and plain HTTP is not secure, as before.
+  assert.equal(secure("10.0.0.2", { ...opens, "x-forwarded-proto": "ws" }), false);
+  // The usual words are read as before, on such a request too.
+  assert.equal(secure("10.0.0.2", { ...opens, "x-forwarded-proto": "https" }), true);
+  assert.equal(secure("10.0.0.2", { ...opens, "x-forwarded-proto": "http" }), false);
+  assert.equal(secure("10.0.0.2", { ...opens }), false);
+  for (const proto of ["wss, ws", "wssx", "https, wss", ""]) {
+    assert.equal(secure("10.0.0.2", { ...opens, "x-forwarded-proto": proto }), false, proto);
+  }
+  // On any other request wss means nothing: both lines are needed, and the word websocket.
+  assert.equal(secure("10.0.0.2", { "x-forwarded-proto": "wss" }), false);
+  assert.equal(secure("10.0.0.2", { upgrade: "websocket", "x-forwarded-proto": "wss" }), false);
+  assert.equal(secure("10.0.0.2", { connection: "Upgrade", "x-forwarded-proto": "wss" }), false);
+  assert.equal(
+    secure("10.0.0.2", { connection: "Upgrade", upgrade: "h2c", "x-forwarded-proto": "wss" }),
+    false,
+  );
+  // A peer that is not trusted is not believed, whatever it writes. From this machine itself a
+  // forwarded line still means that the request crossed a network.
+  assert.equal(secure("8.8.8.8", { ...opens, "x-forwarded-proto": "wss" }), false);
+  assert.equal(secure("127.0.0.1", { ...opens, "x-forwarded-proto": "wss" }), false);
+  assert.equal(secure("127.0.0.1", { ...opens }), true);
+});
+
 test("header values are read strictly", () => {
   assert.equal(bearerToken("bearer abc_-1"), "abc_-1");
   for (const bad of [

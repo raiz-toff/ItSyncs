@@ -36,7 +36,7 @@ import type { HostClock, HostLog, VaultNotices, WithheldReason } from "../ports.
 import { PendingEchoes } from "./echoes.js";
 import { HashCache, type HashCacheStorage } from "./hash-cache.js";
 import { HIDDEN_FOLDER, HiddenFolder, hiddenKind, type MovedNote } from "./hidden-folder.js";
-import type { IoStat, VaultIo } from "./io.js";
+import type { IoAdapter, IoStat, VaultIo } from "./io.js";
 import { Mutex } from "./mutex.js";
 import { belowRoot, outsidePath, type UnsafePath, unsafePath } from "./path-guard.js";
 import { foldersOf, isHidden, PathIndex, parentOf, vaultPathOf } from "./path-index.js";
@@ -126,6 +126,64 @@ function isCutShort(found: Uint8Array, whole: Uint8Array): boolean {
   return found.length < whole.length && found.every((byte, i) => byte === whole[i]);
 }
 
+/**
+ * The vault, where each change the host makes keeps the index's list of the app's folders right: a
+ * folder it makes joins the list, a file put into a folder the list holds changes no folder, and any
+ * other change, done or failed, makes the list be read again. Each call is looked up when it is made,
+ * so it is always the vault's own as it is then.
+ */
+function keepingFolders(io: VaultIo, index: PathIndex): VaultIo {
+  const after = async <R>(change: () => Promise<R>, keeps = false): Promise<R> => {
+    try {
+      return await change();
+    } finally {
+      if (!keeps) index.forgetFolders();
+    }
+  };
+  const into = (raw: string): boolean => index.inListedFolder(raw);
+  return {
+    getFiles: () => io.getFiles(),
+    getFile: (path) => io.getFile(path),
+    getFolders: () => io.getFolders(),
+    readBinary: (path) => io.readBinary(path),
+    openViews: (path) => io.openViews(path),
+    subscribe: (listener) => io.subscribe(listener),
+    processText: (path, change) => after(() => io.processText(path, change), into(path)),
+    createBinary: (path, bytes) => after(() => io.createBinary(path, bytes), into(path)),
+    createFolder: async (path) => {
+      try {
+        await io.createFolder(path);
+      } catch (error) {
+        index.forgetFolders();
+        throw error;
+      }
+      index.folderMade(path);
+    },
+    rename: (path, toPath) => after(() => io.rename(path, toPath), into(toPath)),
+    trash: (path, system) => after(() => io.trash(path, system)),
+    adapter: {
+      exists: (path, sensitive) => io.adapter.exists(path, sensitive),
+      stat: (path) => io.adapter.stat(path),
+      list: (folder) => io.adapter.list(folder),
+      readBinary: (path) => io.adapter.readBinary(path),
+      writeBinary: (path, bytes) => after(() => io.adapter.writeBinary(path, bytes), into(path)),
+      rename: (path, toPath) => after(() => io.adapter.rename(path, toPath), into(toPath)),
+      // The app lists nothing hidden, so the host's own hidden folder changes none of its folders.
+      remove: (path) => after(() => io.adapter.remove(path), isHidden(path)),
+      mkdir: (path) => after(() => io.adapter.mkdir(path), isHidden(path)),
+      trash: (path, system) => after(() => io.adapter.trash(path, system), isHidden(path)),
+      // Where the platform can say where a path really is, it still says so here: without it no
+      // link out of the vault would be noticed (security review, finding S1).
+      get realPath(): IoAdapter["realPath"] {
+        const { adapter } = io;
+        return adapter.realPath === undefined
+          ? undefined
+          : (path) => adapter.realPath?.(path) ?? Promise.resolve(null);
+      },
+    },
+  };
+}
+
 function splitName(path: string): { folder: string; stem: string; extension: string } {
   const folder = parentOf(path);
   const name = folder === "" ? path : path.slice(folder.length + 1);
@@ -152,9 +210,9 @@ export class VaultAdapter implements LocalVault {
 
   constructor(options: VaultAdapterOptions) {
     this.#options = options;
-    this.#io = options.io;
-    this.#hidden = new HiddenFolder(options.io);
     this.index = new PathIndex(options.io, options.paths);
+    this.#io = keepingFolders(options.io, this.index);
+    this.#hidden = new HiddenFolder(this.#io);
   }
 
   // The life of the adapter.
@@ -508,7 +566,7 @@ export class VaultAdapter implements LocalVault {
   #rawTarget(path: VaultPath): string {
     const parent = parentOf(path);
     if (parent === "") return path;
-    const raw = this.#io.getFolders().find((folder) => vaultPathOf(folder) === parent);
+    const raw = this.index.folders().raw(parent as VaultPath);
     return raw === undefined ? path : `${raw}${path.slice(parent.length)}`;
   }
 
@@ -533,10 +591,9 @@ export class VaultAdapter implements LocalVault {
         this.#withhold(path, "name-clash");
         return IO_FAILURE;
       }
-      const { paths } = this.#options;
-      const folders = this.#io.getFolders().map(vaultPathOf);
+      const folders = this.index.folders();
       for (const ancestor of ancestors) {
-        const spelled = folders.filter((f) => f !== null && paths.sameKey(f, ancestor));
+        const spelled = folders.spelledAs(ancestor);
         if (spelled.length > 0 && !spelled.includes(ancestor)) {
           this.#withhold(path, "folder-clash");
           return IO_FAILURE;

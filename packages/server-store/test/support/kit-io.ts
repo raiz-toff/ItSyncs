@@ -279,4 +279,21 @@ export class FaultyIo implements StoreIo {
     this.#change(directory);
     this.#io.flushDirectory(directory);
   }
+  // The flushes asked for together: each file is a moment of its own, at which the store may die
+  // or fail, and the storage below does them together where it can.
+  async flushFiles(names: readonly string[]) {
+    for (const name of names) this.#change(name);
+    if (this.#io.flushFiles !== undefined) await this.#io.flushFiles(names);
+    else for (const name of names) this.#io.flushFile(name);
+  }
+  renameOnly(from: string, to: string) {
+    this.#change(to);
+    if (this.#io.renameOnly !== undefined) this.#io.renameOnly(from, to);
+    else this.#io.rename(from, to);
+  }
+  async flushNames(names: readonly string[]) {
+    for (const name of names) this.#change(name);
+    if (this.#io.flushNames !== undefined) await this.#io.flushNames(names);
+    else for (const name of names) this.#io.flushDirectory(directoryOf(name));
+  }
 }

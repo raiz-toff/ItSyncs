@@ -28,10 +28,15 @@ import {
 export const SETUP_PROBLEMS = ["wrong", "expired", "too-many-tries", "already-used"] as const;
 export type SetupProblem = (typeof SETUP_PROBLEMS)[number];
 
+/** How the server was started: in the Docker image, by the try, or directly. */
+export type SetupWhere = "docker" | "try" | "direct";
+
 export interface SetupFacts {
   readonly appName: string;
   /** The command that prints the code. */
   readonly command: string;
+  /** Left out: a server that does not say, which is taken as one in Docker. */
+  readonly where?: SetupWhere;
   readonly typed: string;
   readonly problem: SetupProblem | null;
 }
@@ -46,10 +51,32 @@ export interface SetupVm {
   readonly footer: string;
 }
 
-const SETUP_TEXT: Readonly<Record<SetupProblem, string>> = {
+/** Where the server printed the setup code, and how it prints a new one. */
+const SETUP_WHERE: Readonly<
+  Record<SetupWhere, { readonly printed: string; readonly expired: string }>
+> = {
+  docker: {
+    printed:
+      "The server printed a setup code in the container's log when it started. The code works for 30 minutes.",
+    expired:
+      "This code has expired. Nothing was changed. Restart the container, and the server prints a new code.",
+  },
+  try: {
+    printed:
+      "The server printed a setup code in its window when it started. The code works for 30 minutes.",
+    expired:
+      "This code has expired. Nothing was changed. Stop the server and start it again, and it prints a new code.",
+  },
+  direct: {
+    printed:
+      "The server printed a setup code in its log when it started. The code works for 30 minutes.",
+    expired:
+      "This code has expired. Nothing was changed. Restart the server, and it prints a new code.",
+  },
+};
+
+const SETUP_TEXT: Readonly<Record<Exclude<SetupProblem, "expired">, string>> = {
   wrong: "That code does not match. Nothing was changed. Check it and type it again.",
-  expired:
-    "This code has expired. Nothing was changed. Restart the container, and the server prints a new code.",
   "too-many-tries":
     "There were too many tries. Nothing was changed. Wait some minutes, then type the code again.",
   "already-used":
@@ -58,13 +85,16 @@ const SETUP_TEXT: Readonly<Record<SetupProblem, string>> = {
 
 export function setupModel(facts: SetupFacts): SetupVm {
   const used = facts.problem === "already-used";
-  const problem = facts.problem === null ? null : SETUP_TEXT[facts.problem];
+  const where = SETUP_WHERE[facts.where ?? "docker"];
+  const problem =
+    facts.problem === null
+      ? null
+      : facts.problem === "expired"
+        ? where.expired
+        : SETUP_TEXT[facts.problem];
   return {
     title: `Set up ${facts.appName}`,
-    lead: [
-      "The server printed a setup code in the container's log when it started. The code works for 30 minutes.",
-      "To see it again, run this command on the server:",
-    ],
+    lead: [where.printed, "To see it again, run this command on the server:"],
     command: facts.command,
     field: used
       ? null

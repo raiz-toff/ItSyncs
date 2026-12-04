@@ -1,13 +1,19 @@
-# The server's image, for amd64 and arm64. Build it from the top folder of the source:
+# The server's image, for amd64 and arm64.
+#
+# People do not build it: they pull ghcr.io/raiz-toff/itsyncs, as docs/INSTALL-DOCKER.md says.
+# To build it from the source, in the top folder:
 #   sh tools/docker/build.sh
 # or, which is the same:
-#   docker build -f packages/server-app/docker/Dockerfile -t itsyncs:local .
+#   docker compose -f compose.yaml -f compose.build.yaml build
 #
 # Nothing in the image is compiled for one kind of processor: the store is the SQLite inside Node,
-# and the one package from outside (ws) is plain JavaScript.
+# and the packages from outside are plain JavaScript. So the first stage runs on the processor of
+# the computer that builds, whatever the image is for, and the second stage runs no command at all.
+# An arm64 image is built on an amd64 computer without emulation. The build needs BuildKit, which
+# `docker compose` and `docker buildx` bring with them.
 
 # The Node version of .node-version.
-FROM node:24.22.3-slim AS build
+FROM --platform=$BUILDPLATFORM node:24.22.3-slim AS build
 WORKDIR /src
 COPY . .
 # The install runs no package's scripts (.npmrc). Only the server and its page are compiled.
@@ -15,39 +21,48 @@ RUN npm ci \
   && npx tsc -b packages/server-app packages/admin-web packages/admin-web/build packages/admin-web/demo \
   && node packages/admin-web/dist/build/build.js \
   && npm ci --omit=dev --workspace=@obsidockd/server-app --include-workspace-root=false
+# /out is what the image adds to the Node image, laid out as it will be there.
+# The user the server runs as has no rights, no home folder and no shell. The data folder belongs
+# to that user, and to nobody else. A new volume takes that over from the image.
+RUN set -eu; \
+  mkdir -p /out/app /out/etc /out/usr/local/bin; \
+  cp LICENSE /out/app/; \
+  cp -R node_modules /out/app/node_modules; \
+  for name in protocol server-core server-store sync-rules server-app; do \
+    mkdir -p "/out/app/packages/$name/dist"; \
+    cp "packages/$name/package.json" "/out/app/packages/$name/"; \
+    cp -R "packages/$name/dist/src" "/out/app/packages/$name/dist/src"; \
+  done; \
+  mkdir -p /out/app/packages/server-app/docker /out/app/packages/admin-web/dist; \
+  cp packages/server-app/docker/start.mjs /out/app/packages/server-app/docker/; \
+  cp -R packages/admin-web/dist/web /out/app/packages/admin-web/dist/web; \
+  chmod 0555 /out/app/packages/server-app/dist/src/cli.js; \
+  ln -s /app/packages/server-app/dist/src/cli.js /out/usr/local/bin/itsyncs; \
+  printf '#!/bin/sh\nexec itsyncs setup-code\n' > /out/usr/local/bin/setup-code; \
+  printf '#!/bin/sh\nexec itsyncs reset-code\n' > /out/usr/local/bin/reset-code; \
+  chmod 0555 /out/usr/local/bin/setup-code /out/usr/local/bin/reset-code; \
+  cp /etc/passwd /etc/group /out/etc/; \
+  echo 'itsyncs:x:10001:10001::/nonexistent:/usr/sbin/nologin' >> /out/etc/passwd; \
+  echo 'itsyncs:x:10001:' >> /out/etc/group; \
+  install -d -o 10001 -g 10001 -m 0700 /out/data /out/run/itsyncs
 
 FROM node:24.22.3-slim
 ARG REVISION=unknown
-LABEL org.opencontainers.image.title="itsyncs" \
-      org.opencontainers.image.description="Self-hosted sync for Obsidian vaults" \
-      org.opencontainers.image.licenses="AGPL-3.0-only"       org.opencontainers.image.version="0.1.0" \
+# The label "source" links the image to its repository on GitHub's registry.
+LABEL org.opencontainers.image.title="ItSyncs" \
+      org.opencontainers.image.description="Self-hosted sync for Obsidian: the server, with its admin page" \
+      org.opencontainers.image.source="https://github.com/raiz-toff/ItSyncs" \
+      org.opencontainers.image.url="https://github.com/raiz-toff/ItSyncs" \
+      org.opencontainers.image.documentation="https://github.com/raiz-toff/ItSyncs/blob/main/docs/README.md" \
+      org.opencontainers.image.licenses="AGPL-3.0-only" \
+      org.opencontainers.image.version="0.2.0" \
       org.opencontainers.image.revision="${REVISION}"
-ENV NODE_ENV=production
+# ITSYNCS_RUNS_IN tells the server that it runs in this image, so its page shows the commands that
+# fit: `docker exec itsyncs reset-code`, and the steps of an update with Docker.
+ENV NODE_ENV=production \
+    ITSYNCS_RUNS_IN=docker
 WORKDIR /app
-COPY --from=build /src/LICENSE ./
-COPY --from=build /src/node_modules ./node_modules
-COPY --from=build /src/packages/protocol/package.json ./packages/protocol/
-COPY --from=build /src/packages/protocol/dist/src ./packages/protocol/dist/src
-COPY --from=build /src/packages/server-core/package.json ./packages/server-core/
-COPY --from=build /src/packages/server-core/dist/src ./packages/server-core/dist/src
-COPY --from=build /src/packages/server-store/package.json ./packages/server-store/
-COPY --from=build /src/packages/server-store/dist/src ./packages/server-store/dist/src
-COPY --from=build /src/packages/sync-rules/package.json ./packages/sync-rules/
-COPY --from=build /src/packages/sync-rules/dist/src ./packages/sync-rules/dist/src
-COPY --from=build /src/packages/server-app/package.json ./packages/server-app/
-COPY --from=build /src/packages/server-app/dist/src ./packages/server-app/dist/src
-COPY --from=build /src/packages/server-app/docker/start.mjs ./packages/server-app/docker/
-COPY --from=build /src/packages/admin-web/dist/web ./packages/admin-web/dist/web
-# The data folder belongs to the user the server runs as, and to nobody else. A new volume takes
-# that over from the image.
-RUN printf '#!/bin/sh\nexec itsyncs setup-code\n' > /usr/local/bin/setup-code \
-  && printf '#!/bin/sh\nexec itsyncs reset-code\n' > /usr/local/bin/reset-code \
-  && chmod 0555 /usr/local/bin/setup-code /usr/local/bin/reset-code \
-  && ln -s /app/packages/server-app/dist/src/cli.js /usr/local/bin/itsyncs \
-  && chmod 0555 /app/packages/server-app/dist/src/cli.js \
-  && groupadd --gid 10001 itsyncs \
-  && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin itsyncs \
-  && install -d -o 10001 -g 10001 -m 0700 /data /run/itsyncs
+COPY --from=build /out/ /
 USER 10001:10001
 EXPOSE 8080
 VOLUME ["/data"]

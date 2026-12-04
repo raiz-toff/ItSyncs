@@ -15,6 +15,7 @@ import type { OwnerActionKind } from "@obsidockd/server-core";
 import type { AdminRecords } from "@obsidockd/server-store";
 import { type AppConfig, isVaultName } from "../config.js";
 import type { ServerDriver } from "../driver.js";
+import { ownerCommands } from "../how-it-runs.js";
 import { BodyLease, REFUSAL_STATUS, readBody } from "../http/body.js";
 import {
   ANONYMOUS_IN_FLIGHT,
@@ -32,6 +33,7 @@ import type { PairingCodes } from "../pairing.js";
 import { sha256Bytes } from "../runtime-ports.js";
 import type { JournalView, Overview } from "../storage.js";
 import type { DeviceTokens } from "../tokens.js";
+import type { UpdateCheck } from "../update-check.js";
 import { Authenticator, setupOf } from "./authenticator.js";
 import { type DataHook, OwnerPages, offersOf } from "./owner-pages.js";
 import {
@@ -74,7 +76,6 @@ export const SETUP_PER_MINUTE = 5;
 export const SETUP_TOTAL_PER_MINUTE = 30;
 const IN_FLIGHT_EACH = 8;
 const MAX_URL = 8_000;
-const COMMAND = "docker exec itsyncs setup-code";
 
 /** What the page asks for and this server cannot do, and what it would need. */
 export const NOT_OFFERED = {
@@ -113,6 +114,8 @@ export interface AdminApiOptions {
   readonly data?: DataHook | null;
   /** Tells the owner, under Alerts, that a passkey was added, removed or refused. */
   readonly onPasskey?: (change: PasskeyChange) => void;
+  /** Whether a newer version exists. Left out or null: the page says nothing about it. */
+  readonly updates?: UpdateCheck | null;
 }
 
 /** What stood in for the password that was lost. */
@@ -492,11 +495,17 @@ export class AdminApi {
 
   /** What a page without a session may know: whether there is an admin, and where it was reached. */
   #stateOf(state: "signed-out" | "signed-in", secure: boolean): Record<string, unknown> {
-    if (this.hasAdmin()) return { error: "signed-out", state, secure };
+    // The commands that fit how this server was started: one that does not fit fails.
+    const { runsIn, setupCode, resetCode, withData } = ownerCommands(this.#options.config);
+    if (this.hasAdmin()) {
+      return { error: "signed-out", state, secure, runsIn, resetCommand: resetCode, withData };
+    }
     return {
       error: "first-start",
       state: "first-start",
-      command: COMMAND,
+      command: setupCode,
+      runsIn,
+      withData,
       secure,
       address: this.#options.config.publicUrl,
     };
@@ -1042,6 +1051,26 @@ export class AdminApi {
       if (set !== null && !isSet) return bad("malformed");
       this.#options.records.setSetting("default-set", set as string | null);
       return ok({ kind: "done" });
+    },
+    // Whether a newer version exists (spec 011). Each is refused where the server has no such check.
+    "POST update-check": async () => {
+      const said = (await this.#options.updates?.checkNow()) ?? "off";
+      return said === "checked" ? ok({ kind: "done" }) : ok({ kind: "refused", reason: said });
+    },
+    "POST update-switch": async (ask) => {
+      const { on } = ask.body;
+      const { updates } = this.#options;
+      if (typeof on !== "boolean") return bad("malformed");
+      if (updates === undefined || updates === null) return ok({ kind: "refused", reason: "off" });
+      const said = await updates.turn(on);
+      return said === "done" ? ok({ kind: "done" }) : ok({ kind: "refused", reason: said });
+    },
+    "POST update-dismiss": (ask) => {
+      const { version, dismissed } = ask.body;
+      if (typeof version !== "string" || typeof dismissed !== "boolean") return bad("malformed");
+      return this.#options.updates?.dismiss(version, dismissed) === true
+        ? ok({ kind: "done" })
+        : refused(404, "unknown-target");
     },
   };
 

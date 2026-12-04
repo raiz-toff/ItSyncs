@@ -75,7 +75,17 @@ export interface DeviceEffectBodies {
    * `replyTimeoutMs` (FR-145): the driver starts the `reply` timer for this effect as the request
    * leaves, replacing any still running, and its `timer` input names this effect's ID.
    */
-  send: { readonly request: SequencedRequest; readonly replyTimeoutMs: SafeCount };
+  /**
+   * `attach`: staged contents the driver may put inside the request as it leaves
+   * (`PushRequest.contents`), read from the device's store with `readStaged`. The machine never
+   * holds their bytes. A driver that attaches none, or a content that is no longer staged, costs
+   * nothing but time: the server answers `content-missing` and the content is uploaded as before.
+   */
+  send: {
+    readonly request: SequencedRequest;
+    readonly replyTimeoutMs: SafeCount;
+    readonly attach?: readonly ContentHash[];
+  };
   /** `replyTimeoutMs` as for `send`, for this one chunk (FR-145). */
   transfer: { readonly request: TransferRequest; readonly replyTimeoutMs: SafeCount };
   /**

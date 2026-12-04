@@ -1,7 +1,7 @@
 /** Answers (constitution X): What do I do? What went wrong? */
 import { type SetupProblem, setupModel } from "@obsidockd/ui-admin";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
-import { copyText, useApp } from "../app-state.js";
+import { useApp } from "../app-state.js";
 import { AuthenticatorSetup } from "../components/authenticator.js";
 import { Logo } from "../components/logo.js";
 import { PasskeyFirst } from "../components/passkeys.js";
@@ -10,10 +10,10 @@ import { Badge } from "../components/ui/badge.js";
 import { Button } from "../components/ui/button.js";
 import { RadioGroup } from "../components/ui/choice.js";
 import { Field } from "../components/ui/field.js";
-import { Icon } from "../components/ui/icon.js";
+import { CommandLine, commandHelp, Unbroken } from "../components/update.js";
 import { longEnough, setupCodeProblem } from "../lib/passwords.js";
 import { problemWords, refusalWords } from "../refusals.js";
-import { AUTHENTICATOR, CODES, FIRST, PASSKEYS } from "../words.js";
+import { AUTHENTICATOR, CODES, FIRST, PASSKEYS, UPDATES } from "../words.js";
 import { AddDevice } from "./add-device.js";
 
 type Step = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
@@ -94,6 +94,7 @@ export function FirstStart(): ReactNode {
   const vm = setupModel({
     appName: "ItSyncs",
     command: first.command,
+    ...(first.runsIn === undefined ? {} : { where: first.runsIn }),
     typed: code,
     problem: codeProblem === "no-answer" ? null : codeProblem,
   });
@@ -119,15 +120,13 @@ export function FirstStart(): ReactNode {
             {line}
           </p>
         ))}
-        <div className="flex items-center gap-2 rounded-md border border-border bg-muted ps-3">
-          <code className="min-w-0 flex-1 py-2 font-mono text-sm">{vm.command}</code>
-          <Button
-            variant="icon"
-            onClick={() => void copyText(app, vm.command)}
-            aria-label="Copy the command"
-          >
-            <Icon name="files" />
-          </Button>
+        <div className="grid gap-1">
+          <CommandLine command={vm.command} />
+          {first.runsIn === undefined ? null : (
+            <p className="measure text-sm text-muted-foreground">
+              <Unbroken text={commandHelp(first.runsIn, first.withData === true)} />
+            </p>
+          )}
         </div>
         {vm.field === null ? null : (
           <Field
@@ -366,6 +365,12 @@ export function FirstStart(): ReactNode {
           </Button>
           <Button onClick={() => void client.signIn("")}>Later</Button>
         </div>
+        {/* Said before the first check is made, with the way to turn it off. */}
+        {snapshot.facts?.settings.update?.check === "on" ? (
+          <p className="measure border-t border-border pt-4 text-sm text-muted-foreground">
+            {UPDATES.firstStart}
+          </p>
+        ) : null}
         <AddDevice
           open={pairing}
           onClose={() => {

@@ -7,6 +7,7 @@ import { Row, Rows, Section, WordBadge } from "../components/parts.js";
 import { Badge, TONE_TEXT } from "../components/ui/badge.js";
 import { Button } from "../components/ui/button.js";
 import { Icon } from "../components/ui/icon.js";
+import { UpdateNotice } from "../components/update.js";
 import { decisionsOf } from "../lib/decide.js";
 import { DECIDE, DEVICE_STATE_NOT_TOLD, NEW_VAULT, type PageName } from "../words.js";
 import { Activity } from "./activity.js";
@@ -112,6 +113,8 @@ export function Overview(): ReactNode {
               </Rows>
             </div>
           )}
+
+          <UpdateNotice />
 
           <DeviceLine />
 

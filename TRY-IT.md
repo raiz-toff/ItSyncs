@@ -1,8 +1,8 @@
 # Try it
 
-This guide helps you try everything on one computer, from the source, with test vaults: the server, its page, and the plugin for Obsidian. It takes about 30 minutes. You need no knowledge of programming.
+This is the developer's try guide. It helps you try everything on one computer, from the source, with test vaults: the server, its page, and the plugin for Obsidian. It takes about 30 minutes. You need no knowledge of programming.
 
-To use it with your real notes, do not follow this guide. Read [README.md](README.md): it leads to the Docker guide and the plugin guide. The plugin that this guide builds is the test build, which works only in a test vault.
+**To use ItSyncs with your real notes, do not follow this guide.** Start at [the guides](docs/README.md): they install the server with Docker and the plugin from a release. The plugin that this guide builds is the test build, which works only in a test vault.
 
 The words are simple on purpose. Do the steps in order.
 
@@ -55,13 +55,13 @@ On Windows you can also double-click `dist/try/start-server.cmd`.
 ### Make the admin
 
 1. Open `http://localhost:8080` in a browser on this computer.
-2. **Setup code:** type the code from the terminal. The page shows a Docker command too. You do not need it.
+2. **Setup code:** type the code from the terminal. The page shows the command that prints it again.
 3. **Secure address:** type `http://localhost:8080`, press **Test the connection**, then **Continue**.
 4. **Password:** choose a password with 12 characters or more.
 5. **Recovery codes:** the page shows 10 codes. Copy, download or print them, type one of them back, and press **I have saved them**.
 6. **Authenticator app:** press **Skip for now**. You can turn it on later under **Settings**.
 7. **Passkey:** press **Skip for now**, or **Add a passkey** (see [Passkeys](#passkeys) below). You can add one later under **Settings**.
-8. **First device:** press **Later**.
+8. **First device:** press **Later**. This step also says that the server asks GitHub once a day whether a newer version of ItSyncs exists. It sends nothing about you or your notes, and you can turn it off under **Settings**, **New versions**.
 
 You see the **Overview** page. Until this is done, no device can connect. The plugin then says "Set up the server first".
 
@@ -77,7 +77,7 @@ node dist/try/server.mjs reset-code
 
 It prints a code that works once, for 15 minutes. On the sign-in page choose **Forgot password?**, then **I have a code from the server**. Type the code and a new password. The page then shows 10 new recovery codes.
 
-Devices sync the whole time, and no note is touched. Every browser is signed out, and **Alerts** says that the password was reset. The page shows a Docker command here too. You do not need it.
+Devices sync the whole time, and no note is touched. Every browser is signed out, and **Alerts** says that the password was reset. The page shows this command too, with `--port` when you started the server on another port.
 
 ### The authenticator app
 

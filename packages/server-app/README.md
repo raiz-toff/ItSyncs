@@ -1,25 +1,17 @@
 # ItSyncs server
 
-This guide takes you from nothing to two devices that sync, with a backup. It uses Docker Compose. Without Docker, see [the end](#without-docker).
+This is the server's package. **To install and run the server, use the guides:** [Install ItSyncs with Docker](../../docs/INSTALL-DOCKER.md), and [the list of all guides](../../docs/README.md). The guides are the place where each thing is said in full: [sign-in](../../docs/SIGN-IN.md), [settings](../../docs/SETTINGS.md), [health and logs](../../docs/SERVER-HEALTH.md), [commands](../../docs/COMMANDS.md), [backup and updates](../../docs/BACKUP-AND-UPDATES.md).
 
-> **This is an early version.** Keep another copy of your notes, and make backups of the server: section 4 says how.
+The rest of this page is the package's own notes, for people who work on the server. Without Docker, see [the end](#without-docker).
 
-## What you need
-
-- A computer that is always on, with Docker and Docker Compose, and some free disk space. The data must be on a local disk, not on a network share.
-- A name that points to it, such as `notes.example.com`, with ports 80 and 443 reachable. Devices only talk to the server over HTTPS. If you use Tailscale or your own proxy instead, remove the `caddy` part of the compose file and send your proxy's traffic to port 8080.
+> **This is an early version.** Keep another copy of your notes, and make backups of the server.
 
 ## 1. Start
 
-Get the source, then change two lines:
-
-1. In `packages/server-app/docker/Caddyfile`, replace `notes.example.com` with your own name.
-2. In `packages/server-app/docker/compose.yaml`, replace it in `ITSYNCS_PUBLIC_URL` too.
-
-Then, from the top folder of the source:
+The image is built from [`docker/Dockerfile`](docker/Dockerfile). From the top folder of the source:
 
 ```sh
-docker compose -f packages/server-app/docker/compose.yaml up -d --build
+docker compose -f compose.yaml -f compose.build.yaml up -d
 docker exec itsyncs itsyncs status
 ```
 
@@ -33,59 +25,16 @@ Open your own address, such as `https://notes.example.com`, in a browser. The pa
 docker exec itsyncs setup-code
 ```
 
-The code works for 30 minutes. After that, restart the server, and it prints a new one. Then choose a password of at least 12 characters. Whoever has it can read every note on the server.
+How to sign in, and how to get back in without the password, the phone or the recovery codes, is in one place: [Sign in to the admin page](../../docs/SIGN-IN.md). It covers the password, recovery codes, the authenticator app, passkeys, "Forgot password?" and the code from the server (`docker exec itsyncs reset-code`).
 
-The page shows your devices, what waits for you and the history of each file, and it makes the codes of the next step. What it cannot do yet it says itself.
+What that guide does not say, for whoever works on the server:
 
-- The password is asked for over HTTPS alone, and over plain HTTP only in a browser on the server's own machine (`http://localhost:8080`).
+- The password is asked for over HTTPS alone, and over plain HTTP only in a browser on the server's own machine (`http://localhost:8080`). On the server's own machine passkeys work at `http://localhost:<port>`, and those are passkeys of their own.
 - Until there is an admin, no device joins or syncs. A paired device keeps its changes, shows "Set up the server first", and sends them afterwards.
 - Wrong tries make an address wait, up to 15 minutes, whether it tries the password, a recovery code or a code from the server. The log has a line for each: `admin-password-refused`, `admin-recovery-refused`, `admin-server-code-refused`. With `ITSYNCS_LOG_ADDRESSES=yes` the lines name the address too. Behind a proxy that sends no `X-Forwarded-For`, everybody has the proxy's address, so a stranger can make you wait too.
-
-### Recovery codes
-
-Right after the password, the page shows 10 recovery codes. Copy, download or print them, and type one back so the page knows you have them. Keep them where you find them without this server.
-
-A recovery code stands in for a forgotten password, once. Under **Settings** the page says how many are left, and makes a new set. A new set ends the old one. A server that had an admin before there were recovery codes shows this step at the next sign-in.
-
-### The authenticator app
-
-Under **Settings**, **Sign-in**, you can set up an authenticator app (any app that shows 6-digit codes that change every 30 seconds). The page shows a QR code, a link for an app on the same device, and a key to type. The app is on once you typed its first code. From then on, signing in asks for the password and then for the app's code. **Alerts** says when it was turned on, off or replaced.
-
-- The codes depend on the time. The server's clock and the phone's clock must be right to within half a minute. When a code would be right at another time, the page says so and shows the server's clock.
-- Without the phone: after the password choose **I can't use my authenticator app** and type a recovery code. That code is used up. The page then asks whether to set the app up again or to turn it off.
-- Turning it off, or moving to another phone, asks for the app's code or a recovery code.
-
-### Passkeys
-
-Under **Settings**, **Sign-in**, you can add passkeys. A passkey signs in alone: on the sign-in page press **Sign in with a passkey**, and your device asks for your fingerprint, face, PIN or screen lock. No password and no code is typed. The password keeps working, and a passkey is never the only way in.
-
-- A passkey belongs to the address in `ITSYNCS_PUBLIC_URL`, which must start with `https` and be a name, not a number. If that address changes, the passkeys stop working: sign in with the password, remove them, and add new ones. On the server's own machine passkeys work at `http://localhost:<port>`, and those are passkeys of their own.
-- Where a passkey cannot work, the page shows no button for it and says why.
-- Adding or removing a passkey asks for the password again when it was given more than 5 minutes ago, and for the authenticator app's code when that is on.
-- The password is forgotten: sign in with a passkey and choose **Set a new password with a passkey** under **Settings**.
-- The passkey is lost: sign in with the password and remove it. Removing the last one is fine.
-- **Alerts** says when a passkey was added or removed, and when one was refused because a copy of it may be in use.
-- Not tried yet with real phones, security keys, Safari or Firefox: only with Chrome and a passkey made in software.
-
-### Forgot the password?
-
-On the sign-in page, choose **Forgot password?**. Type one of your recovery codes and a new password. That code is used up. With the authenticator app on, the page asks for the app's code too: a recovery code stands in for one thing that is lost, not for two.
-
-If the recovery codes are lost too, ask the server itself for a code. It keeps running:
-
-```sh
-docker exec itsyncs reset-code
-```
-
-The code works once, for 15 minutes. On the sign-in page choose **Forgot password?**, then **I have a code from the server**, and type the code and a new password. The page then shows 10 new recovery codes. The old ones stop working. An authenticator app that was on is turned off, and every passkey is removed.
-
-Either way:
-
-- Devices sync the whole time. Paired devices, notes and history are not touched.
-- Every browser is signed out, and the page keeps an alert: "The admin password was reset", with the date.
-- The log says `admin-password-reset`.
-
-Only somebody who can run commands on the server's machine can make a code. That is the same person who could read the data folder.
+- After a new password by a recovery code or a code from the server, the log says `admin-password-reset`, every browser is signed out, and the page keeps an alert. Devices sync the whole time.
+- A server that had an admin before there were recovery codes shows the step for them at the next sign-in.
+- Only somebody who can run commands on the server's machine can make a code from the server. That is the same person who could read the data folder.
 
 ### The admin's data is gone or damaged
 
@@ -171,26 +120,14 @@ The server never starts on data it does not understand, and never changes such d
 
 ## Settings
 
-Set them under `environment` in the compose file.
+Every setting, with its default and an example, is in one place: [Settings of the server](../../docs/SETTINGS.md). `tools/docs/check.mjs` fails when that page misses a setting that `src/config.ts` reads.
 
-| Variable                   | Default                     | Purpose                                                                                                        |
-| -------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `ITSYNCS_DATA_DIR`         | `/data`                     | The data folder                                                                                                |
-| `ITSYNCS_LISTEN`           | `0.0.0.0:8080`              | Address and port                                                                                               |
-| `ITSYNCS_LOG_LEVEL`        | `info`                      | `error`, `warn`, `info` or `debug`                                                                             |
-| `ITSYNCS_CONTROL_SOCKET`   | `/run/itsyncs/control.sock` | Local socket for the commands                                                                                  |
-| `ITSYNCS_VAULTS`           | `notes`                     | The vaults served, separated by commas                                                                         |
-| `ITSYNCS_TRUSTED_PROXIES`  | none                        | Addresses or ranges whose `X-Forwarded-*` headers are believed                                                 |
-| `ITSYNCS_ALLOWED_HOSTS`    | any                         | Host names answered                                                                                            |
-| `ITSYNCS_ALLOW_PLAIN_HTTP` | `no`                        | `yes` takes plain HTTP from the network. For a trial on a private network only                                 |
-| `ITSYNCS_TEST_SERVER`      | `no`                        | `yes` says to devices that this server is for tests only                                                       |
-| `ITSYNCS_PUBLIC_URL`       | none                        | The address of the server, for the pairing link. It may have a path, such as `https://home.example.com/notes/` |
-| `ITSYNCS_WITHOUT_ADMIN`    | `no`                        | `yes` lets devices sync while there is no admin                                                                |
-| `ITSYNCS_RESET_ADMIN`      | `no`                        | `yes` allows a new first start when `db/admin.sqlite` is gone                                                  |
-| `ITSYNCS_LOG_ADDRESSES`    | `no`                        | `yes` names addresses in the log lines about the admin's account                                               |
-| `ITSYNCS_WEB_DIR`          | beside the program          | The folder with the admin page's files                                                                         |
+What that guide does not say, for whoever works on the server:
 
-Plain HTTP is refused unless it comes from this machine itself, or from a trusted proxy that sends `X-Forwarded-Proto: https`.
+- The names are in `KNOWN` in `src/config.ts`. A setting the server does not know stops it at the start with exit code 64. The earlier form of each name is still read, with one line in the log that names the new one (`settingWarnings`).
+- `ITSYNCS_RUNS_IN` is set by the image (`docker/Dockerfile`) and by the try (`tools/try/server.mjs`). The commands the admin page shows come from it (`src/how-it-runs.ts`).
+- For tests only: `ITSYNCS_UPDATE_CHECK_TEST_URL` names a stand-in for GitHub. The server takes it only when it is a plain HTTP address on `127.0.0.1`, so it cannot point the check at another computer.
+- Plain HTTP is refused unless it comes from this machine itself, or from a trusted proxy that sends `X-Forwarded-Proto: https`. On the request that opens the live connection, `wss` from a trusted proxy counts as `https` (`src/http/origin.ts`).
 
 ## Without Docker
 

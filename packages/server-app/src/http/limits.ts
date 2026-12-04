@@ -14,6 +14,20 @@ export const MAX_JSON_DEPTH = 32;
 
 /** Operations of one push, and offers of one offer request (FR-021). */
 export const ITEMS_PER_REQUEST = 200;
+/**
+ * Content inside a push: the largest file whose content a push may carry, and the most bytes of
+ * content in one push. With base64 that is under half of `SEQUENCED_BODY_BYTES`, which still bounds
+ * the whole request. A larger file goes through an upload session, in chunks, as before.
+ */
+export const INLINE_CONTENT_BYTES = 64 * 1024;
+export const INLINE_REQUEST_BYTES = 4 * 1024 * 1024;
+/**
+ * Many contents in one download: the most further contents one answer carries, and the most bytes of
+ * them. Each is whole and no larger than one slice of a download; a larger one is asked for alone,
+ * in slices, as before.
+ */
+export const DOWNLOAD_MANY_CONTENTS = 200;
+export const DOWNLOAD_MANY_BYTES = 4 * 1024 * 1024;
 /** Held contents of one confirmation. A device asks about all of them at once. */
 export const HASHES_PER_REQUEST = 20_000;
 

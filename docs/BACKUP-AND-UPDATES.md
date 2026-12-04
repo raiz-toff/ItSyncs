@@ -9,7 +9,7 @@ This guide is for the person who runs an ItSyncs server in Docker, as [the insta
 5. [What happens to my data when I update the server?](#5-updating-the-server)
 6. [How do I move the server to a new computer?](#6-move-to-a-new-computer)
 
-Run every command in the folder with the source (`itsyncs`), on the server's computer. If a command answers `permission denied`, put `sudo` in front of it.
+Run every command in the folder with your `compose.yaml` (the install guide names it `itsyncs`), on the server's computer. If a command answers `permission denied`, put `sudo` in front of it.
 
 You never have to stop the server to make a backup or an export.
 
@@ -17,12 +17,20 @@ You never have to stop the server to make a backup or an export.
 
 ## 1. Back up
 
-Make a folder for the backups once. Then one command makes a backup:
+Once, download the backup script into the folder with your `compose.yaml`, and make a folder for the backups:
 
 ```sh
+curl -fsSLO https://raw.githubusercontent.com/raiz-toff/ItSyncs/main/docs/nightly-backup.sh
 mkdir -p ~/itsyncs-backups
-sh docs/nightly-backup.sh ~/itsyncs-backups
 ```
+
+Then one command makes a backup:
+
+```sh
+sh nightly-backup.sh ~/itsyncs-backups
+```
+
+The script is short, and you can read it first: [`nightly-backup.sh`](nightly-backup.sh).
 
 The server keeps running and no device is interrupted. The last line you see is:
 
@@ -35,7 +43,7 @@ What the command does:
 1. The server writes a backup of everything, in one file.
 2. The file is moved out of the server's own space into your folder.
 3. The whole file is read again and checked. Only a backup that is whole gets its name.
-4. Backups older than 14 days are deleted from your folder. For another number, add it at the end, for example `sh docs/nightly-backup.sh ~/itsyncs-backups 30`.
+4. Backups older than 14 days are deleted from your folder. For another number, add it at the end, for example `sh nightly-backup.sh ~/itsyncs-backups 30`.
 
 The backup is **one file**. It holds every note, every older version of every note, deleted notes, your devices, the admin account and the server's secret. Whoever has this file can read your notes, so keep it as private as the notes themselves.
 
@@ -44,10 +52,10 @@ The backup is **one file**. It holds every note, every older version of every no
 Run `crontab -e` and add this line. It makes a backup at 03:15 every night:
 
 ```sh
-15 3 * * * sh $HOME/itsyncs/docs/nightly-backup.sh $HOME/itsyncs-backups
+15 3 * * * sh $HOME/itsyncs/nightly-backup.sh $HOME/itsyncs-backups
 ```
 
-The line is right when the source is in the folder `itsyncs` in your home folder. If your `docker` commands need `sudo`, run `sudo crontab -e` and write the two folders in full, such as `/home/me/itsyncs/docs/nightly-backup.sh`.
+The line is right when the script is in the folder `itsyncs` in your home folder. If your `docker` commands need `sudo`, run `sudo crontab -e` and write the two folders in full, such as `/home/me/itsyncs/nightly-backup.sh`.
 
 ### See that it really worked
 
@@ -67,7 +75,7 @@ tail -n 3 ~/itsyncs-backups/backup.log
 - `FAILED`: there is no new backup. The older ones are still there. Run the command of section 1 by hand, and it says what is wrong.
 - No line for today: the scheduler did not run the command. Check the line in `crontab -e`.
 
-The server's page does not show the backups yet.
+The admin page does not show the backups.
 
 ### Copies on another computer
 
@@ -91,7 +99,7 @@ Do **not** point a backup program at the server's live data (the Docker volume) 
 The command of section 1 checks every backup it makes. To check a backup file again later, for example after you copied it to another disk, go to the folder with the file and run:
 
 ```sh
-docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/backups:ro" itsyncs:local \
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/backups:ro" ghcr.io/raiz-toff/itsyncs \
   itsyncs verify --from /backups/itsyncs-backup-2026-12-03T05-24-47Z.tar
 ```
 
@@ -224,12 +232,49 @@ Some names are fine on a phone or a Mac but not on Windows (for example `What: a
 
 ## 5. Updating the server
 
-First make a backup (section 1). Then update as [the install guide](INSTALL-DOCKER.md#update-to-a-new-version) says:
+The server never updates itself. The admin page tells you when there is a newer version, and shows the steps of this section under **How to update**. Do them on the computer the server runs on.
 
-```sh
-git pull
-docker compose up -d --build
-```
+With Docker there are two ways. Use the one that fits how you installed the server.
+
+**With the published image.** This is for you if you installed ItSyncs with the file `compose.yaml` alone, as the install guide says: Docker downloads the server.
+
+1. Make a backup first.
+
+   ```sh
+   mkdir -p ~/itsyncs-backups
+   sh nightly-backup.sh ~/itsyncs-backups
+   ```
+
+2. Get the new version and start it. Run both lines in the folder with your `compose.yaml`. If you wrote a version number into `compose.yaml`, write the new number there first.
+
+   ```sh
+   docker compose pull
+   docker compose up -d
+   ```
+
+**From the source.** This is for you if you build the server yourself, with the file `compose.build.yaml`.
+
+1. Make a backup first.
+
+   ```sh
+   mkdir -p ~/itsyncs-backups
+   sh docs/nightly-backup.sh ~/itsyncs-backups
+   ```
+
+2. Get the new source, build it and start it. Run both lines in the folder with the source.
+
+   ```sh
+   git pull
+   docker compose -f compose.yaml -f compose.build.yaml up -d --build
+   ```
+
+Then update the plugin on each device, the way you installed it. With BRAT, run its command "Check for updates to all beta plugins and UPDATE". The **Devices** page shows the plugin version of each device. More: [Update the plugin](INSTALL-PLUGIN.md#update-the-plugin).
+
+Your notes, their history and your devices stay: they are in the volume, not in the container. Devices notice a short pause while the server starts again. If the new version does not start, the log says why.
+
+A server that does not run in Docker is updated as [section 8](#8-without-docker) says.
+
+### What the server does to your data in an update
 
 When a new version of the server needs to change how it stores its data, it does that by itself at its first start, and it is careful about it:
 
@@ -241,6 +286,24 @@ When a new version of the server needs to change how it stores its data, it does
 You see one line in the log for each database that was brought forward (`data-folder-updated`). You do nothing.
 
 The safety copy holds the databases only. A backup holds everything and can be moved to another computer. That is why you make a backup first.
+
+### New versions
+
+The admin page tells you when a newer version of ItSyncs exists: a notice on the **Overview**, and the part **New versions** under **Settings**. The server only tells you. It never updates itself. You update when you choose to, with the steps above, and the page shows them again under **How to update**.
+
+**What the check asks, and of whom.** The server asks GitHub's public API for the newest release of the public repository `raiz-toff/ItSyncs`: one request to `https://api.github.com/repos/raiz-toff/ItSyncs/releases/latest`. It asks once a few minutes after a start, then once a day at most, and when you press **Check now**. The request says which program asks (`User-Agent: ItSyncs`) and in which form it wants the answer, and nothing else: no version, no id of your server, no names, no counts, nothing about your notes or your devices. Like every request on the internet, it shows GitHub the internet address it comes from. The server contacts no other host, and it has no telemetry: it never reports to anybody how it is used. Of GitHub's answer the server keeps one thing, the version number. It shows no text that GitHub sent.
+
+**A server with no way out to the internet** is fine. **Settings** then says "Could not reach GitHub", and nothing else changes. Sync does not depend on the check.
+
+**Turn it off.** On the admin page: **Settings**, **New versions**, the switch **Check for new versions**. That works at once, with no restart. Or turn it off where the server is started, so that the page cannot turn it on: add this line under `environment` in `compose.yaml`, and run `docker compose up -d`.
+
+```yaml
+ITSYNCS_UPDATE_CHECK: "no"
+```
+
+While the check is off, the server asks GitHub nothing, and **Settings** says "Update check is off".
+
+**The plugin** has the same version number as the server. After you updated the server, update the plugin on each device. The **Devices** page marks a device whose plugin is older than the server.
 
 ### See the version of your data
 
@@ -278,8 +341,8 @@ Start the newer version again. Your data is exactly as it was.
 
 Updates only go forward. To go back to the older server you need the data as it was before the update:
 
-1. Get the older source again: `git checkout <old version>`.
-2. Build it: `docker compose build`.
+1. In `compose.yaml`, write the number of the older version in place of `latest` in the line `image:`, for example `ghcr.io/raiz-toff/itsyncs:0.1.0`.
+2. Get that version: `docker compose pull`.
 3. Bring back the backup you made before the update, with the three commands of [section 3](#3-bring-a-backup-back).
 
 Changes your devices made after that backup are no longer on the server. The devices send them again, as after any restore.
@@ -301,7 +364,7 @@ docker exec itsyncs sh -c 'rm -r /data/before-update/*'
 1. **On the old computer**, make a backup, then stop the server so that no device sends it anything more:
 
    ```sh
-   sh docs/nightly-backup.sh ~/itsyncs-backups
+   sh nightly-backup.sh ~/itsyncs-backups
    docker compose stop
    ```
 
@@ -311,7 +374,7 @@ docker exec itsyncs sh -c 'rm -r /data/before-update/*'
    scp ~/itsyncs-backups/itsyncs-backup-2026-12-03T05-24-47Z.tar me@new-computer:
    ```
 
-3. **On the new computer**, do steps 1 to 3 of [the install guide](INSTALL-DOCKER.md#install): get the source, get an HTTPS address, write the address into `compose.yaml`. Do not start the server yet.
+3. **On the new computer**, do steps 1 to 3 of [the install guide](INSTALL-DOCKER.md#install): get the file `compose.yaml`, get an HTTPS address, write the address into `compose.yaml`. Do not start the server yet.
 
 4. Bring the backup in, and start the server. These are the commands of [section 3](#3-bring-a-backup-back), without the first:
 
@@ -322,9 +385,9 @@ docker exec itsyncs sh -c 'rm -r /data/before-update/*'
    docker compose up -d
    ```
 
-   The first of them builds the server too, which takes a few minutes.
+   The first of them downloads the server too.
 
-5. Sign in on the server's page with the password you had. Your recovery codes are the same too.
+5. Sign in on the admin page with the password you had. Your recovery codes are the same too.
 
 6. Do [After the restore: your devices](#after-the-restore-your-devices).
 
@@ -335,7 +398,7 @@ docker exec itsyncs sh -c 'rm -r /data/before-update/*'
 Each device remembers the address it was connected with.
 
 - **The address is the same as before:** the devices find the server by themselves. You do nothing on them. With a domain of your own, point the name to the new computer. With Tailscale, the address is the name of the computer, so give the new computer the name the old one had: rename or remove the old one first on Tailscale's admin page.
-- **The address is new:** each device must be connected again, at the new address: [Connect again after the address changed](INSTALL-PLUGIN.md#connect-again-after-the-address-changed). Nothing is deleted. Every file is compared with the server.
+- **The address is new:** each device must be connected again, at the new address: [Connect again after the address changed](CONNECT-A-DEVICE.md#connect-again-after-the-address-changed). Nothing is deleted. Every file is compared with the server.
 
 ---
 
@@ -380,9 +443,11 @@ itsyncs export --to /home/me/my-notes
 
 `itsyncs` stands for `node packages/server-app/dist/src/cli.js`, with the same `ITSYNCS_...` settings as the server. Stop the server before a restore.
 
+To update such a server: make a backup, stop the server, then run `git pull`, `npm ci` and `npm run admin:build` in the folder with the source, and start the server again the way you started it before. The admin page shows these steps under **How to update**.
+
 ## 9. What is not there yet
 
-- A button for all this on the server's page, and the time of the last backup there. The commands above are the way for now.
+- A button for all this on the admin page, and the time of the last backup there. The commands above are the way.
 - A built-in schedule. Use the system's scheduler, as shown above.
 - Removing old history to free space. Today the server keeps everything.
 - Encrypting a backup file. Keep backups on an encrypted disk, or put them into restic, which encrypts.

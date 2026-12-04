@@ -7,6 +7,7 @@ import {
   AUTHENTICATOR,
   BACKUP,
   CODES,
+  COMMAND_HELP,
   CONFLICT,
   CONTENT,
   DECIDE,
@@ -31,6 +32,7 @@ import {
   SIGN_IN,
   STORAGE,
   UNDO,
+  UPDATES,
   VAULT_RESTORE,
 } from "#src/words.js";
 
@@ -49,6 +51,15 @@ function strings(value: unknown): string[] {
   }
   return [];
 }
+
+/** The commands of an update are lines to run. Everything else about updates is said in sentences. */
+const { steps: UPDATE_STEPS, ...UPDATE_WORDS } = UPDATES;
+const STEP_LISTS = [
+  UPDATE_STEPS.docker,
+  UPDATE_STEPS.dockerSource,
+  UPDATE_STEPS.try,
+  UPDATE_STEPS.direct,
+];
 
 /** What this spec's screens say (spec 007), without the sign-in and the first start. */
 const PAGE = [
@@ -71,6 +82,7 @@ const PAGE = [
   SERVER_SETTINGS,
   STORAGE,
   UNDO,
+  UPDATE_WORDS,
   VAULT_RESTORE,
 ].flatMap(strings);
 
@@ -94,6 +106,17 @@ const ALL = [
   SIGN_IN,
   UNDO,
   VAULT_RESTORE,
+  COMMAND_HELP,
+  [
+    UPDATE_STEPS.lead,
+    UPDATE_STEPS.after,
+    UPDATE_STEPS.guide,
+    UPDATE_STEPS.tryGuide,
+    UPDATE_STEPS.copy,
+    UPDATE_STEPS.plugin,
+    UPDATE_STEPS.dockerFor,
+  ],
+  STEP_LISTS.flat().map((step) => step.text),
 ].flatMap(strings);
 
 test("no word of the server's inside, no shouting, no apology", () => {
@@ -134,11 +157,17 @@ test("raw names are for support alone: no file, setting or command in what the p
     assert.doesNotMatch(s, /ITSYNCS_|admin\.sqlite|\bdocker\b|rebuild-journal|\btoken\b/i, s);
   }
   // They are there, by name, where whoever helps can find them.
-  const support = [LOCKED_DETAILS, NOT_OFFERED_DETAILS, BACKUP.details, NEW_VAULT.details].flat();
+  const support = [
+    LOCKED_DETAILS,
+    NOT_OFFERED_DETAILS,
+    BACKUP.details(null),
+    NEW_VAULT.details,
+  ].flat();
   assert.match(support.join(" "), /ITSYNCS_RESET_ADMIN/);
   assert.match(support.join(" "), /ITSYNCS_VAULTS/);
   assert.match(support.join(" "), /db\/admin\.sqlite/);
-  assert.match(support.join(" "), /docker cp -a itsyncs:\/data/);
+  assert.match(support.join(" "), /docker exec itsyncs itsyncs backup/);
+  assert.match(support.join(" "), /docker cp itsyncs:\/data\/backups\//);
   assert.match(EXPORT.details("notes").join(" "), /vaults\/notes/);
   assert.equal(FOR_SUPPORT, "Details for support");
 });
@@ -242,4 +271,115 @@ test("passkeys are said in plain words: where they work, what stays, and what a 
     "Kept in your password manager and available on your other devices.",
   );
   assert.equal(PASSKEYS.row.device, "Only on the device it was made on.");
+});
+
+test("a newer version is told calmly, with what is sent and that nothing updates by itself", () => {
+  assert.equal(UPDATES.available("0.2.0", "0.1.0"), "ItSyncs 0.2.0 is available. You have 0.1.0.");
+  assert.equal(UPDATES.upToDate("0.1.0"), "ItSyncs is up to date. You have 0.1.0.");
+  assert.equal(UPDATES.off, "Update check is off.");
+  assert.equal(UPDATES.whatIsNew, "What is new");
+  assert.equal(UPDATES.how, "How to update");
+  assert.equal(UPDATES.checkNow, "Check now");
+  assert.equal(UPDATES.notReached, "Could not reach GitHub.");
+  // A server with no way out to the internet is nothing to put right.
+  assert.match(UPDATES.notReachedHelp, /^This is normal .* Sync is not affected\.$/);
+  // The one paragraph of trust: who is asked, when, what is sent, and that nothing else is.
+  for (const part of [
+    /asks GitHub for the newest release of ItSyncs/,
+    /once a day at most, and when you press Check now/,
+    /It sends nothing about this server, your devices or your notes\./,
+    /shows GitHub the internet address of the server/,
+    /asks no other site, and it sends no usage data/,
+    /ItSyncs does not update by itself: it only tells you\.$/,
+  ]) {
+    assert.match(UPDATES.about, part);
+  }
+  // The first start says that the check exists, and where it is turned off.
+  assert.match(UPDATES.firstStart, /asks GitHub .* You can turn this off under Settings\.$/);
+  // The setting's name is for support alone.
+  assert.doesNotMatch(UPDATES.offBySetting, /ITSYNCS_/);
+  assert.match(UPDATES.details.join(" "), /ITSYNCS_UPDATE_CHECK=no/);
+});
+
+test("the steps of an update fit how the server runs, and each begins with what is kept safe", () => {
+  const commands = (steps: readonly { commands: readonly string[] }[]): string[] =>
+    steps.flatMap((step) => [...step.commands]);
+  // With Docker: the published image first, as the install guide sets it up. No line of it needs
+  // the source.
+  assert.deepEqual(commands(UPDATE_STEPS.docker), [
+    "mkdir -p ~/itsyncs-backups",
+    "sh nightly-backup.sh ~/itsyncs-backups",
+    "docker compose pull",
+    "docker compose up -d",
+  ]);
+  assert.doesNotMatch(commands(UPDATE_STEPS.docker).join(" "), /git|--build|docs\//);
+  // Then the way for whoever builds the image from the source, with both compose files.
+  assert.deepEqual(commands(UPDATE_STEPS.dockerSource), [
+    "mkdir -p ~/itsyncs-backups",
+    "sh docs/nightly-backup.sh ~/itsyncs-backups",
+    "git pull",
+    "docker compose -f compose.yaml -f compose.build.yaml up -d --build",
+  ]);
+  // The page cannot see which of the two a server uses: one sentence each says whom it is for.
+  assert.match(UPDATE_STEPS.dockerFor.image, /^With the published image\. This is for you if /);
+  assert.match(UPDATE_STEPS.dockerFor.image, /compose\.yaml alone/);
+  assert.match(UPDATE_STEPS.dockerFor.source, /^From the source\. This is for you if /);
+  assert.match(UPDATE_STEPS.dockerFor.source, /compose\.build\.yaml/);
+  assert.match(UPDATE_STEPS.dockerSource[0]?.text ?? "", /^Make a backup first\./);
+  assert.deepEqual(commands(UPDATE_STEPS.try), [
+    "git pull",
+    "npm ci",
+    "npm run try",
+    "node dist/try/server.mjs start",
+  ]);
+  assert.deepEqual(commands(UPDATE_STEPS.direct), ["git pull", "npm ci", "npm run admin:build"]);
+  assert.match(UPDATE_STEPS.docker[0]?.text ?? "", /^Make a backup first\./);
+  assert.match(UPDATE_STEPS.direct[0]?.text ?? "", /^Make a backup first\./);
+  // No command of Docker where there is no Docker.
+  for (const list of [UPDATE_STEPS.try, UPDATE_STEPS.direct]) {
+    assert.doesNotMatch(commands(list).join(" "), /docker/i);
+  }
+  assert.match(UPDATE_STEPS.lead, /^ItSyncs does not update by itself\./);
+  // Every line to run is one plain line, so the button copies exactly what is shown.
+  for (const line of STEP_LISTS.flatMap(commands)) assert.match(line, /^[ -~]+$/, line);
+});
+
+test("a backup is made with the server's own command while the server runs, and nothing says to stop it", () => {
+  const said = [BACKUP.byHand, BACKUP.byHandWhy, ...BACKUP.steps].join(" ");
+  assert.match(
+    BACKUP.byHand,
+    /^The admin page can't make a backup on this server\. You make one with a command/,
+  );
+  assert.match(BACKUP.byHandWhy, /^The server keeps running while the backup is made/);
+  assert.match(BACKUP.byHandWhy, /You do not stop the server\.$/);
+  // The advice of before: stop the server and copy the data folder. A copy of a running server's
+  // folder can be broken, and the backup command needs no stop.
+  assert.doesNotMatch(
+    said,
+    /Stop the server\.|while the server is stopped|Copy the whole data folder/,
+  );
+  assert.match(
+    BACKUP.steps[0] ?? "",
+    /^Run the backup command .* It is under Details for support\.$/,
+  );
+  // The command is a raw name: it is under "Details for support", and fits how the server runs.
+  assert.doesNotMatch(said, /itsyncs backup|docker|node dist/);
+  const first = (runsIn: "docker" | "try" | "direct", command: string, withData = false) =>
+    BACKUP.details({ command, runsIn, withData });
+  const docker = first("docker", "docker exec itsyncs itsyncs backup");
+  assert.equal(docker[0], "docker exec itsyncs itsyncs backup");
+  assert.equal(docker[1], COMMAND_HELP.docker);
+  assert.match(docker.join(" "), /docker cp itsyncs:\/data\/backups\//);
+  const tried = first("try", "node dist/try/server.mjs backup --port 8081");
+  assert.equal(tried[0], "node dist/try/server.mjs backup --port 8081");
+  assert.equal(tried[1], COMMAND_HELP.try);
+  assert.equal(first("try", "node dist/try/server.mjs backup", true)[1], COMMAND_HELP.tryData);
+  const direct = first("direct", "itsyncs backup");
+  assert.equal(direct[0], "itsyncs backup");
+  assert.equal(direct[1], COMMAND_HELP.direct);
+  // No command of Docker where there is no Docker, and no stop anywhere.
+  for (const lines of [tried, direct]) assert.doesNotMatch(lines.join(" "), /docker/i);
+  for (const lines of [docker, tried, direct]) assert.doesNotMatch(lines.join(" "), /\bstop\b/i);
+  // A server that names no command is taken as one in Docker, as the guides set it up.
+  assert.deepEqual(BACKUP.details(null), docker);
 });

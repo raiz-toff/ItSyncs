@@ -65,6 +65,30 @@ export interface BackupFacts {
   readonly files: number | null;
 }
 
+/** How the server was started. It decides which commands the page shows. */
+export const RUNS_IN = ["docker", "try", "direct"] as const;
+export type RunsIn = (typeof RUNS_IN)[number];
+
+/** Whether a newer version of the server exists, as the server found out by asking GitHub. */
+export interface UpdateFacts {
+  /** The version that runs. */
+  readonly current: string;
+  /** `off-by-setting`: turned off where the server is started. The page cannot turn it on. */
+  readonly check: "on" | "off" | "off-by-setting";
+  readonly checkedAt: number | null;
+  /** Null: not checked yet, or the check is off. */
+  readonly result: "newer" | "current" | "not-reached" | null;
+  /** A version newer than the one that runs: three numbers, read by the server and again here. */
+  readonly latest: string | null;
+  /** The owner hid the notice for that version. */
+  readonly dismissed: boolean;
+  readonly runsIn: RunsIn;
+  /** The command that starts the server of a try again. Null: it is no try. */
+  readonly start: string | null;
+  /** The try has a data folder of its own, which its commands must name. */
+  readonly withData: boolean;
+}
+
 export interface SettingFacts {
   readonly version: string | null;
   readonly address: string | null;
@@ -76,6 +100,10 @@ export interface SettingFacts {
   readonly deletesInOneDay: number | null;
   /** The colour set of this server for everybody who has chosen none. */
   readonly defaultSet: SetId | null;
+  /** Null or left out: the server tells nothing about newer versions, so the page shows nothing. */
+  readonly update?: UpdateFacts | null;
+  /** The command that makes a backup. Null or left out: an older server, which names none. */
+  readonly backup?: CommandFacts | null;
 }
 
 /** How the owner gets back in. */
@@ -154,4 +182,18 @@ export interface FirstStartFacts {
   /** Whether this page was reached over HTTPS. */
   readonly secure: boolean;
   readonly address: string | null;
+  /** How the server was started. Left out: an older server, which does not say. */
+  readonly runsIn?: RunsIn;
+  /** The try has a data folder of its own, which the command must name. */
+  readonly withData?: boolean;
 }
+
+/** A command for the owner to run, as it fits how the server was started. */
+export interface CommandFacts {
+  readonly command: string;
+  readonly runsIn: RunsIn;
+  readonly withData: boolean;
+}
+
+/** The command that prints a code for a new password. */
+export type ResetCommandFacts = CommandFacts;

@@ -63,6 +63,8 @@ before(async () => {
         : path.join(folder, "run", "sock"),
     ITSYNCS_PUBLIC_URL: address,
     ITSYNCS_WEB_DIR: WEB,
+    // No test asks GitHub anything.
+    ITSYNCS_UPDATE_CHECK: "no",
     ITSYNCS_LOG_LEVEL: "info",
   };
   server = spawn(process.execPath, [CLI, "serve"], { env, stdio: ["ignore", "pipe", "pipe"] });

@@ -8,7 +8,7 @@ docs
 specs
 tools
 licences
-compose.yaml
+compose*.yaml
 *.md
 *.png
 **/.env

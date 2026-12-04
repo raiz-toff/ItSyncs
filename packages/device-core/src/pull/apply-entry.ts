@@ -67,11 +67,14 @@ import {
 import {
   downloadEffect,
   expectedHash,
+  keepMore,
   keepPartial,
+  moreWanted,
   nextAttempt,
   onDownloadResponse,
   resumeDownload,
   revisionDownload,
+  takeKept,
 } from "./download.js";
 import { heldThereAt } from "./fetch-current.js";
 import { leaveWaitingGroups } from "./folder-move.js";
@@ -1235,7 +1238,21 @@ function startDownload(
     download,
     bytes: null,
   };
-  return startJob(resumed, next, [downloadEffect(resumed, download)]);
+  // An earlier answer brought this content beside the one it was asked for: its bytes take the way
+  // of downloaded ones from here, hashed and compared before anything is staged.
+  const kept = takeKept(resumed, download);
+  if (kept !== null) {
+    const verify: EntryJob = {
+      ...next,
+      stage: "verify",
+      download: kept.download,
+      bytes: kept.bytes,
+    };
+    return startJob(kept.state, verify, [{ kind: "hash-content", bytes: kept.bytes }]);
+  }
+  return startJob(resumed, next, [
+    downloadEffect(resumed, download, moreWanted(resumed, download)),
+  ]);
 }
 
 type DownloadingEntry = Extract<EntryJob, { stage: "download" | "verify" | "stage" | "arrival" }>;
@@ -1249,7 +1266,9 @@ function abortPage(state: DeviceState): DeviceState {
   ]);
 }
 
-function onTransfer(state: DeviceState, job: DownloadingEntry, value: unknown): DeviceState {
+function onTransfer(before: DeviceState, job: DownloadingEntry, value: unknown): DeviceState {
+  // What the answer brought beside the content asked for is kept for the entries that follow.
+  const state = keepMore(before, value as never);
   const step = onDownloadResponse(job.download, value as never);
   switch (step.kind) {
     case "abort":

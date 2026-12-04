@@ -184,7 +184,13 @@ test("what the server does not do has no button: the page says what to do, and s
   assert.equal(await offButtons(), 0);
   assert.equal(await count("main button"), 1, "only the disk check opens something");
   assert.match(await text(), /The admin page can't make a backup on this server\./);
-  assert.match(await text(), /Copy the whole data folder to another place/);
+  assert.match(await text(), /The server keeps running while the backup is made/);
+  assert.match(await text(), /Run the backup command on the machine the server runs on\./);
+  // The advice of before is gone. The recovery steps below are another matter, and stay.
+  assert.doesNotMatch(
+    await text(),
+    /Stop the server\.|Copy the whole data folder to another place/,
+  );
   assert.doesNotMatch(await text(), /Make a backup now|not tell this page/);
 
   // No export from the page: where the files are instead.

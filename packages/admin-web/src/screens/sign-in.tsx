@@ -5,13 +5,13 @@
  * Answers (constitution X): What do I do? What went wrong?
  */
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { copyText, useApp } from "../app-state.js";
+import { useApp } from "../app-state.js";
 import { codeProblem, SixDigits } from "../components/authenticator.js";
 import { Logo } from "../components/logo.js";
 import { PasskeySignIn } from "../components/passkeys.js";
 import { Button } from "../components/ui/button.js";
 import { Field } from "../components/ui/field.js";
-import { Icon } from "../components/ui/icon.js";
+import { CommandLine, commandHelp, Unbroken } from "../components/update.js";
 import type { SecondProof } from "../data/client.js";
 import { browserProblem } from "../lib/passkeys.js";
 import { longEnough } from "../lib/passwords.js";
@@ -42,6 +42,8 @@ function NewPassword({
   const form = useRef<HTMLFormElement>(null);
   const of = (at: Place): string | null => (problem?.at === at ? problem.words : null);
   const server = way === "server-code";
+  // The command that fits how this server was started. An older server does not name one.
+  const { reset } = app.snapshot;
   useEffect(() => {
     if (needApp) form.current?.querySelector<HTMLElement>("[name=authenticator]")?.focus();
   }, [needApp]);
@@ -101,17 +103,16 @@ function NewPassword({
       <p className="measure text-muted-foreground">{server ? FORGOT.server.lead : FORGOT.lead}</p>
       {server ? (
         <div className="grid gap-1">
-          <div className="flex items-center gap-2 rounded-md border border-border bg-muted ps-3">
-            <code className="min-w-0 flex-1 py-2 font-mono text-sm">{FORGOT.server.command}</code>
-            <Button
-              variant="icon"
-              onClick={() => void copyText(app, FORGOT.server.command)}
-              aria-label="Copy the command"
-            >
-              <Icon name="files" />
-            </Button>
-          </div>
-          <p className="measure text-sm text-muted-foreground">{FORGOT.server.other}</p>
+          <CommandLine command={reset?.command ?? FORGOT.server.command} />
+          <p className="measure text-sm text-muted-foreground">
+            <Unbroken
+              text={
+                reset === undefined
+                  ? FORGOT.server.other
+                  : commandHelp(reset.runsIn, reset.withData)
+              }
+            />
+          </p>
         </div>
       ) : null}
       <Field

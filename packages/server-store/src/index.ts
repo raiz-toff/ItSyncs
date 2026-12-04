@@ -3,7 +3,7 @@ export * from "./backup.js";
 export { sizeWords } from "./checked-copy.js";
 export type { CommitResult } from "./commit.js";
 export * from "./data-folder.js";
-export type { ConnectionSettings } from "./database.js";
+export type { ConnectionSettings, Durability } from "./database.js";
 export type { ScanPaths } from "./disk-scan.js";
 export * from "./errors.js";
 export * from "./evidence.js";

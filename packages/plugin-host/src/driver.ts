@@ -21,6 +21,7 @@ import {
   type DeviceInput,
   deviceMachine,
 } from "@obsidockd/device-core";
+import { withAttachedContents } from "@obsidockd/device-core/attach";
 import {
   breaksDurableEffectRule,
   type DeviceEnv,
@@ -392,7 +393,14 @@ export class DeviceDriver {
       case "send": {
         const token = await this.#token();
         if (!this.#current(run)) return NO_RESULT;
-        this.#leave(run, effect, network.send(effect.request, token), (response) => {
+        // Small contents travel inside the push that names them, read from the store as it leaves.
+        let { request } = effect;
+        if (effect.attach !== undefined && effect.attach.length > 0) {
+          const store = this.#store(run);
+          request = await withAttachedContents(effect, (hash) => store.readStaged(hash));
+          if (!this.#current(run)) return NO_RESULT;
+        }
+        this.#leave(run, effect, network.send(request, token), (response) => {
           this.feed(
             response === null ? { kind: "connection-lost" } : { kind: "response", response },
           );

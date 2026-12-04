@@ -44,6 +44,7 @@ export class ServerProcess {
       ITSYNCS_LISTEN: `127.0.0.1:${port}`,
       ITSYNCS_CONTROL_SOCKET: this.socket,
       ITSYNCS_WITHOUT_ADMIN: "yes",
+      ITSYNCS_UPDATE_CHECK: "no",
       ...env,
     };
   }
@@ -54,8 +55,8 @@ export class ServerProcess {
   }
 
   /** Starts the server that kills itself after so many writes. Negative never does. */
-  startDying(points: number): void {
-    this.#spawn([CHILD, `${points}`]);
+  startDying(points: number, where = "any"): void {
+    this.#spawn([CHILD, `${points}`, where]);
   }
 
   #spawn(args: readonly string[]): void {

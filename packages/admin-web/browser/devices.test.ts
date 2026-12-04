@@ -75,6 +75,8 @@ before(async () => {
     ITSYNCS_VAULTS: "notes",
     ITSYNCS_TEST_SERVER: "yes",
     ITSYNCS_WEB_DIR: WEB,
+    // No test asks GitHub anything.
+    ITSYNCS_UPDATE_CHECK: "no",
   };
   server = spawn(process.execPath, [CLI, "serve"], { env, stdio: ["ignore", "pipe", "pipe"] });
   for (const stream of [server.stdout, server.stderr]) {

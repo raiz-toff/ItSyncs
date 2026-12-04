@@ -31,6 +31,12 @@ export interface Codec<T> {
 
 export interface OptionalCodec<T> extends Codec<T> {
   readonly optional: true;
+  /**
+   * True for a field added after the first release, at the end of its message: while it is absent
+   * the canonical bytes say nothing of it, so they are the bytes of the message as it was before the
+   * field existed, and every digest of such a message stays what it was.
+   */
+  readonly added?: true;
 }
 
 type Shape = { readonly [key: string]: Codec<unknown> };
@@ -206,6 +212,14 @@ export function optional<T>(inner: Codec<T>): OptionalCodec<T> {
   };
 }
 
+/**
+ * A field added to a message after its first release. It must be the last field of the message, or
+ * be followed by such fields only. Absent, it leaves no trace in the canonical bytes.
+ */
+export function added<T>(inner: Codec<T>): OptionalCodec<T> {
+  return { ...optional(inner), added: true };
+}
+
 export function array<T>(inner: Codec<T>): Codec<T[]> {
   return {
     decode: (raw, at) => {
@@ -283,8 +297,9 @@ export function object<S extends Shape>(shape: S): Codec<InferObject<S>> {
         const field = shape[key] as Codec<unknown>;
         const v = source[key];
         if ((field as Partial<OptionalCodec<unknown>>).optional === true) {
-          if (v === undefined) w.absent();
-          else {
+          if (v === undefined) {
+            if ((field as Partial<OptionalCodec<unknown>>).added !== true) w.absent();
+          } else {
             w.present();
             field.canon(v, w);
           }

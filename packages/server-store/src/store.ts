@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync, statfsSync, statSync } from "node:fs"
 import path from "node:path";
 import {
   type ContentHash,
+  type DeviceId,
   type EpochId,
   epochIdFromBytes,
   type FileId,
@@ -18,6 +19,7 @@ import type {
   BootFacts,
   ChunkResult,
   CommitTransaction,
+  ContentBytes,
   ContentRange,
   DeleteHold,
   DeviceStateFacts,
@@ -62,6 +64,7 @@ import { JOURNAL_FILE, prepareDataFolder, type SafetyCopy } from "./data-folder.
 import {
   type ConnectionSettings,
   DirectoryLock,
+  type Durability,
   JournalDatabase,
   type OpenTransaction,
   SMALL_PAGE,
@@ -73,7 +76,9 @@ import {
   type BlobDamage,
   ContentNotHeldError,
   ContentVerificationError,
+  fileErrorCode,
   JournalUnusableError,
+  StoreIoError,
   StoreLockedError,
   type StoreProblem,
 } from "./errors.js";
@@ -97,7 +102,13 @@ import { prepareSchema } from "./schema.js";
 import type { UpdatePoint } from "./schema-steps.js";
 import { DurableDirectories, NodeStoreIo, type StoreIo } from "./storage.js";
 import { retentionFloorOf } from "./tables.js";
-import { UPLOAD_LIMITS, type UploadLimits, type UploadRefusal, Uploads } from "./uploads.js";
+import {
+  recordFinishedUpload,
+  UPLOAD_LIMITS,
+  type UploadLimits,
+  type UploadRefusal,
+  Uploads,
+} from "./uploads.js";
 
 export interface DiskSpace {
   readonly free: number;
@@ -347,6 +358,11 @@ export class SqliteServerStore implements ServerStore {
   /** Ends this store. A commit still held back is undone. */
   close(): void {
     this.#paths?.close();
+    try {
+      this.#database.flush();
+    } catch {
+      // The store ends for a reason of its own. What was written is the system's to keep.
+    }
     this.#database.close();
     this.#lock.release();
   }
@@ -412,8 +428,17 @@ export class SqliteServerStore implements ServerStore {
 
   // Durable calls.
 
-  storeContent(command: StoreContent): void {
+  /**
+   * Keeps content. With `ahead`, the contents the next calls bring are kept now too, their flushes
+   * asked for together (`BlobStore.putFiles`), and the call resolves when all are held; each of
+   * those next calls then finds its content held and writes nothing.
+   */
+  storeContent(command: StoreContent): void | Promise<void> {
     const { vault, hash, size, source } = command;
+    if (source.kind === "bytes" && source.ahead !== undefined && source.ahead.length > 0) {
+      const first = { hash, size, bytes: source.bytes };
+      return this.#storeTogether(vault, [first, ...source.ahead], source.from);
+    }
     asStoreIo("storing content", () => {
       if (source.kind === "upload") {
         // The session already verified and flushed it, so it only has to be held still.
@@ -429,12 +454,55 @@ export class SqliteServerStore implements ServerStore {
           this.#io.write(temporary, source.bytes);
           return { hash, size };
         });
+        const { from } = source;
+        if (from !== undefined) {
+          this.#database.transaction((write) => {
+            recordBlob(write, vault, hash, size);
+            recordFinishedUpload(write, { vault, hash, ...from }, size, this.#nowMs());
+          });
+          return;
+        }
       } else {
         const name = this.#diskSource(vault, source.path);
         this.#blobs.putFile(vault, hash, size, (temporary) => this.#io.join([name], temporary));
       }
       this.#database.transaction((write) => recordBlob(write, vault, hash, size));
     });
+  }
+
+  async #storeTogether(
+    vault: VaultId,
+    contents: readonly ContentBytes[],
+    from: { readonly device: DeviceId; readonly epoch: EpochId } | undefined,
+  ): Promise<void> {
+    const todo = new Map<ContentHash, ContentBytes>();
+    for (const content of contents) {
+      const { hash, size, bytes } = content;
+      if (bytes.length !== size || hashOfBytes(bytes) !== hash) {
+        throw new ContentVerificationError(`the bytes do not match ${hash}`);
+      }
+      if (!todo.has(hash) && !this.#blobs.holdsIntact(vault, hash)) todo.set(hash, content);
+    }
+    if (todo.size === 0) return;
+    const kept = [...todo.values()];
+    try {
+      await this.#blobs.putFiles(vault, kept);
+    } catch (error) {
+      const code = fileErrorCode(error);
+      if (code === null) throw error;
+      throw new StoreIoError(code, "storing content", error);
+    }
+    // Not one record before every file is flushed, and all of them in one commit.
+    asStoreIo("storing content", () =>
+      this.#database.transaction((write) => {
+        for (const { hash, size } of kept) {
+          recordBlob(write, vault, hash, size);
+          if (from !== undefined) {
+            recordFinishedUpload(write, { vault, hash, ...from }, size, this.#nowMs());
+          }
+        }
+      }),
+    );
   }
 
   #diskSource(vault: VaultId, at: VaultPath): string {
@@ -444,13 +512,30 @@ export class SqliteServerStore implements ServerStore {
     return plainName(vault, at);
   }
 
-  commit(transaction: CommitTransaction): CommitResult {
-    const prepared = this.prepareCommit(transaction);
+  /**
+   * Commits. `grouped` leaves the flush to `flush`: the commit is in force and every read sees it,
+   * and nothing that tells of it may leave the server before `flush` has returned.
+   */
+  commit(transaction: CommitTransaction, durability: Durability = "flushed"): CommitResult {
+    const prepared = this.prepareCommit(transaction, durability);
     return typeof prepared === "string" ? prepared : prepared.release();
   }
 
+  /** True while a grouped commit waits for `flush`. */
+  get unflushed(): boolean {
+    return this.#database.unflushed;
+  }
+
+  /** Makes every grouped commit durable, with one flush for all of them. */
+  flush(): void {
+    asStoreIo("flushing the journal", () => this.#database.flush());
+  }
+
   /** Runs a commit up to its flush. Nothing is committed before `release`, and no read sees it. */
-  prepareCommit(transaction: CommitTransaction): HeldCommit | CommitRefusal {
+  prepareCommit(
+    transaction: CommitTransaction,
+    durability: Durability = "flushed",
+  ): HeldCommit | CommitRefusal {
     let open: OpenTransaction<CommitResult>;
     try {
       open = this.#database.begin((write) => {
@@ -462,7 +547,7 @@ export class SqliteServerStore implements ServerStore {
         }
         assertValid(write, transaction);
         return applyCommit(write, transaction, this.#nowMs());
-      });
+      }, durability);
     } catch (error) {
       if (error instanceof Refusal) return error.refusal;
       throw error;
@@ -476,6 +561,8 @@ export class SqliteServerStore implements ServerStore {
   }
 
   applyPlainFile(command: PlainFileStep): PlainFileResult {
+    // A plain file is never written for a change whose commit a power cut could still take back.
+    this.flush();
     return this.#steps.apply(command);
   }
 

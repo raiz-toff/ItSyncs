@@ -169,6 +169,60 @@ export class BlobStore {
     this.#remember(name, this.#io.stamp(name));
   }
 
+  /**
+   * `putFile` for several contents whose bytes are in hand, with the same steps for each, and the
+   * flushes of each step asked for together: every temporary file is written, all are flushed, each
+   * is renamed, and all the names are flushed. Resolves once every file is as durable as `putFile`
+   * leaves one. The caller records the blobs afterwards (`recordBlob`), and not one before. Throws,
+   * before anything is written, when some bytes do not match their hash.
+   */
+  async putFiles(
+    vault: VaultId,
+    contents: readonly { readonly hash: ContentHash; readonly bytes: Uint8Array }[],
+  ): Promise<void> {
+    for (const { hash, bytes } of contents) {
+      if (hashOfBytes(bytes) !== hash) {
+        throw new ContentVerificationError(`the bytes do not match ${hash}`);
+      }
+    }
+    const io = this.#io;
+    const { flushFiles, renameOnly, flushNames } = io;
+    if (flushFiles === undefined || renameOnly === undefined || flushNames === undefined) {
+      for (const { hash, bytes } of contents) {
+        this.putFile(vault, hash, bytes.length, (temporary) => {
+          io.write(temporary, bytes);
+          return { hash, size: bytes.length };
+        });
+      }
+      return;
+    }
+    this.#directories.ensure(BLOB_TEMPORARY);
+    const files = contents.map(({ hash, bytes }) => ({
+      name: blobName(vault, hash),
+      temporary: `${BLOB_TEMPORARY}/${randomBytes(12).toString("hex")}`,
+      bytes,
+    }));
+    try {
+      for (const { temporary, bytes } of files) io.write(temporary, bytes);
+      await flushFiles.call(
+        io,
+        files.map((file) => file.temporary),
+      );
+      for (const { temporary, name } of files) {
+        this.#directories.ensure(directoryOf(name));
+        renameOnly.call(io, temporary, name);
+      }
+      await flushNames.call(
+        io,
+        files.map((file) => file.name),
+      );
+    } catch (error) {
+      for (const { temporary } of files) this.#discard(temporary);
+      throw error;
+    }
+    for (const { name } of files) this.#remember(name, io.stamp(name));
+  }
+
   /** Removes a temporary file of a failed call. A leftover is harmless and goes at the next start. */
   #discard(temporary: string): void {
     try {

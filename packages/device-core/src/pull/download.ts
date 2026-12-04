@@ -25,8 +25,10 @@ import type {
 import { base64Decode } from "../base64.js";
 import { changeWork, storeOf } from "../core.js";
 import type { PlannedDeviceEffect } from "../effects.js";
+import { downloadManyLimits } from "../server-capabilities.js";
 import { DOWNLOAD_ATTEMPTS } from "../settings.js";
 import type { DeviceState, DownloadProgress } from "../state.js";
+import { bindingOfFile } from "../tables.js";
 
 export function revisionDownload(
   file: FileId,
@@ -76,10 +78,14 @@ function fresh(
   };
 }
 
-/** The transfer effect for the next range. */
+/**
+ * The transfer effect for the next range. `more` names further contents the device would take in
+ * the same answer (`DownloadRequest.more`).
+ */
 export function downloadEffect(
   state: DeviceState,
   download: DownloadProgress,
+  more: readonly ContentHash[] = [],
 ): PlannedDeviceEffect {
   const sync = storeOf(state).state;
   // FR-095: during a reconcile a transfer carries the cold-start ID and the lineage begin issued.
@@ -97,7 +103,112 @@ export function downloadEffect(
       source: download.source,
       offset: download.offset,
       length: state.settings.chunkSize,
+      ...(more.length === 0 ? {} : { more: [...more] }),
     },
+  };
+}
+
+// Many contents in one answer (`DownloadRequest.more`).
+
+/** A first attempt at a revision whose hash is known, from its first byte: content that cannot change. */
+function plainRevision(download: DownloadProgress): download is DownloadProgress & {
+  readonly expected: ContentHash;
+} {
+  return (
+    "revision" in download.source &&
+    download.expected !== null &&
+    download.offset === 0 &&
+    download.attempt === 1
+  );
+}
+
+/**
+ * The further contents to ask for with the download of one revision of the page being applied: the
+ * contents of the live revisions of the entries after it, each once, as far as the server's limits
+ * go. Left out: content larger than one slice, content already kept from an earlier answer, and
+ * content the file's own binding has as its base, which is on this device. Empty unless the server
+ * said it answers many contents at once. What is asked for and then not needed is dropped; what is
+ * needed and was not asked for is downloaded alone, so this choice changes no result.
+ */
+export function moreWanted(state: DeviceState, download: DownloadProgress): ContentHash[] {
+  const limits = downloadManyLimits(state);
+  const work = state.page;
+  if (limits === null || work === null || !plainRevision(download)) return [];
+  const kept = state.work.moreContents ?? [];
+  const taken = new Set<ContentHash>([download.expected, ...kept.map((content) => content.hash)]);
+  let room = limits.maxBytes - kept.reduce((sum, content) => sum + content.bytes.length, 0);
+  const bindings = storeOf(state).bindings;
+  const out: ContentHash[] = [];
+  const entries = work.page.entries;
+  for (let index = work.index; index < entries.length; index++) {
+    for (const revision of entries[index]?.revisions ?? []) {
+      if (out.length >= limits.maxContents) return out;
+      const { hash, size } = revision;
+      if (revision.state !== "live" || taken.has(hash)) continue;
+      if (size > state.settings.chunkSize || size > room) continue;
+      if (bindingOfFile(bindings, revision.file)?.baseHash === hash) continue;
+      taken.add(hash);
+      room -= size;
+      out.push(hash);
+    }
+  }
+  return out;
+}
+
+/**
+ * Keeps the further contents an answer brought, each once, inside the server's limits. Bytes that do
+ * not read as base64 are dropped. Nothing is checked against a hash here: that happens when a
+ * content is used, exactly as for downloaded bytes.
+ */
+export function keepMore(state: DeviceState, response: Response | null): DeviceState {
+  const limits = downloadManyLimits(state);
+  if (limits === null || response === null || response.kind !== "download") return state;
+  const { more } = response;
+  if (!Array.isArray(more) || more.length === 0) return state;
+  const kept = [...(state.work.moreContents ?? [])];
+  let total = kept.reduce((sum, content) => sum + content.bytes.length, 0);
+  for (const content of more) {
+    if (kept.length >= limits.maxContents) break;
+    if (typeof content?.hash !== "string" || typeof content.bytes !== "string") continue;
+    if (kept.some((known) => known.hash === content.hash)) continue;
+    const bytes = base64Decode(content.bytes);
+    if (bytes === null || total + bytes.length > limits.maxBytes) continue;
+    total += bytes.length;
+    kept.push({ hash: content.hash, bytes });
+  }
+  return changeWork(state, { moreContents: kept });
+}
+
+/**
+ * The bytes kept for this download, taken out of what is kept so they are used once, or null. Only
+ * a first attempt at a revision with a known hash takes them: after a failed attempt the content
+ * is asked of the server again (FR-053).
+ */
+export function takeKept(
+  state: DeviceState,
+  download: DownloadProgress,
+): {
+  readonly state: DeviceState;
+  readonly download: DownloadProgress;
+  readonly bytes: Uint8Array;
+} | null {
+  const kept = state.work.moreContents;
+  if (kept === undefined || kept.length === 0 || !plainRevision(download)) return null;
+  const found = kept.find((content) => content.hash === download.expected);
+  if (found === undefined) return null;
+  const rest = kept.filter((content) => content !== found);
+  const { bytes } = found;
+  return {
+    state: changeWork(state, { moreContents: rest }),
+    // As if one answer had brought every byte: what follows hashes them and compares.
+    download: {
+      ...download,
+      offset: bytes.length,
+      parts: [bytes],
+      totalSize: bytes.length,
+      statedHash: download.expected,
+    },
+    bytes,
   };
 }
 

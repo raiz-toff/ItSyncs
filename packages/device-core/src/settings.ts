@@ -33,6 +33,13 @@ export interface DeviceConfig extends MachineConfig {
   readonly protocolVersions?: readonly number[];
   /** Told what the seen map and the stamps say beside each decision (data-model 3.11). */
   readonly identity?: IdentityObserver;
+  /**
+   * True: the device asks the server for its capabilities at each start, and where the server says
+   * it can, small contents travel inside the push that names them, and many small contents are
+   * asked for in one download. False or absent: every content goes one by one, as with a server
+   * that says nothing of it, and the device's traffic is what it was before these existed.
+   */
+  readonly batching?: boolean;
 }
 
 export interface DeviceSettings {
@@ -46,6 +53,8 @@ export interface DeviceSettings {
   /** The versions the device supports, lowest first. */
   readonly supportedVersions: readonly number[];
   readonly identity?: IdentityObserver;
+  /** `DeviceConfig.batching`. */
+  readonly batching: boolean;
 }
 
 /** The single-vault default the simulation kernel uses. A real driver always names the vault. */
@@ -112,6 +121,7 @@ export function resolveSettings(config: MachineConfig): DeviceSettings {
     softwareVersion: device.softwareVersion ?? DEFAULT_SOFTWARE_VERSION,
     protocolVersion: initialVersion(supportedVersions),
     supportedVersions,
+    batching: device.batching === true,
     ...(device.identity === undefined ? {} : { identity: device.identity }),
   };
 }

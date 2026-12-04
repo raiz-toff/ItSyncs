@@ -31,6 +31,7 @@ const client = new FakeAdminClient(chosen.snapshot, {
   pairStateFails: query.get("pairing") === "fails",
   proofOld: query.get("proof") === "old",
   authenticator: chosen.name === SIGNED_OUT_WITH_APP || query.get("app") === "on",
+  finds: query.get("finds"),
 });
 document.documentElement.dir = query.get("dir") ?? "ltr";
 // For the checks: they see what was asked of the server, and can take it away.

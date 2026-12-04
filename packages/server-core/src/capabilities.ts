@@ -11,7 +11,13 @@
  * current version. It carries the epoch of the machine's phase, as every answer does.
  */
 import type { CapabilitiesResponse, EpochId, VersionRegistry } from "@obsidockd/protocol";
-import { chunkSizeOf } from "./config.js";
+import {
+  chunkSizeOf,
+  type DownloadManyLimits,
+  downloadManyOf,
+  type InlineContentLimits,
+  inlineContentOf,
+} from "./config.js";
 import type { PlannedServerEffect } from "./effects.js";
 import type { StepContext } from "./pipeline.js";
 import type { ReadRequest } from "./request-pipeline.js";
@@ -43,6 +49,10 @@ export interface CapabilitiesInput {
   readonly epoch: EpochId;
   /** The largest slice one transfer carries (FR-101). */
   readonly chunkSize: number;
+  /** Stated only by a server that takes content inside a push. */
+  readonly inlineContent?: InlineContentLimits | null;
+  /** Stated only by a server that answers many contents at once. */
+  readonly downloadMany?: DownloadManyLimits | null;
 }
 
 /** The answer to a capabilities request (FR-094). */
@@ -57,6 +67,8 @@ export function capabilitiesResponse(input: CapabilitiesInput): CapabilitiesResp
     previousVersion: previous,
     chunkSize: input.chunkSize,
     singleHost: true,
+    ...(input.inlineContent == null ? {} : { inlineContent: { ...input.inlineContent } }),
+    ...(input.downloadMany == null ? {} : { downloadMany: { ...input.downloadMany } }),
   };
 }
 
@@ -68,6 +80,8 @@ export function answerCapabilities(request: ReadRequest, ctx: StepContext): Plan
     versions: capabilityVersionsOf(ctx.config.versions),
     epoch: ctx.epoch,
     chunkSize: chunkSizeOf(ctx.config),
+    inlineContent: inlineContentOf(ctx.config),
+    downloadMany: downloadManyOf(ctx.config),
   });
   return {
     kind: "send",

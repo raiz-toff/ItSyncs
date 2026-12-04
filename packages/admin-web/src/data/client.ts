@@ -15,7 +15,7 @@ import type {
   StorageFacts,
 } from "@obsidockd/ui-admin";
 import type { SetId } from "../appearance.js";
-import type { AdminFacts, ContentFacts, FirstStartFacts } from "./facts.js";
+import type { AdminFacts, ContentFacts, FirstStartFacts, ResetCommandFacts } from "./facts.js";
 
 export type Command =
   | {
@@ -41,7 +41,12 @@ export type Command =
   /** Only the first start names it, for a server that offers it. None does (spec 007, request E2). */
   | { readonly kind: "create-vault"; readonly name: string }
   | { readonly kind: "restore-vault"; readonly target: string; readonly to: number }
-  | { readonly kind: "set-default-set"; readonly set: SetId | null };
+  | { readonly kind: "set-default-set"; readonly set: SetId | null }
+  /** Asks GitHub now whether a newer version exists. Refused with `too-soon` a moment after one. */
+  | { readonly kind: "check-for-update" }
+  | { readonly kind: "set-update-check"; readonly on: boolean }
+  /** Hides the notice about one version, or shows it again. */
+  | { readonly kind: "dismiss-update" | "show-update"; readonly target: string };
 
 export type CommandKind = Command["kind"];
 
@@ -117,6 +122,8 @@ export interface Snapshot {
    * nothing about whether there is one. Left out: the server does not tell.
    */
   readonly passkeysHere?: boolean;
+  /** Signed out: the command for a lost password. Left out: an older server, which does not say. */
+  readonly reset?: ResetCommandFacts;
   /** The newest request got no answer. What is shown was loaded before. */
   readonly offline: boolean;
   readonly loadedAt: string | null;

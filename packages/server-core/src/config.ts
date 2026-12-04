@@ -22,6 +22,17 @@ export interface ServerMachineConfig extends MachineConfig {
   readonly liveUpdateConnection?: (device: DeviceId) => ConnectionId;
   /** The largest slice one download returns. Defaults to `DEFAULT_CHUNK_SIZE`. */
   readonly chunkSize?: number;
+  /**
+   * When present, a push may carry the content of small files (`PushRequest.contents`), and the
+   * capabilities say so: the largest content taken, and the most bytes of content in one push.
+   * Absent: none is taken, and the content of a push is left unread.
+   */
+  readonly inlineContent?: InlineContentLimits;
+  /**
+   * When present, one request may ask for many small contents, and the capabilities say so: the
+   * most contents and the most bytes one answer carries.
+   */
+  readonly downloadMany?: DownloadManyLimits;
   /** How long after a failed or waiting plain-file step the timer retries it. */
   readonly plainFileRetryMs?: number;
   /**
@@ -61,6 +72,33 @@ export function serverConfigOf(config: MachineConfig): {
     return { config: { ...config, cryptoPort: NO_SECRET }, hasSecret: false };
   }
   return { config: config as ServerMachineConfig, hasSecret: true };
+}
+
+export interface InlineContentLimits {
+  readonly maxContentBytes: number;
+  readonly maxRequestBytes: number;
+}
+
+export interface DownloadManyLimits {
+  readonly maxContents: number;
+  readonly maxBytes: number;
+}
+
+const isCount = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+
+/** The limits for content inside a push, or null when the server takes none. */
+export function inlineContentOf(config: ServerMachineConfig): InlineContentLimits | null {
+  const limits = config.inlineContent;
+  if (limits === undefined) return null;
+  return isCount(limits.maxContentBytes) && isCount(limits.maxRequestBytes) ? limits : null;
+}
+
+/** The limits for a download of many contents, or null when the server answers one at a time. */
+export function downloadManyOf(config: ServerMachineConfig): DownloadManyLimits | null {
+  const limits = config.downloadMany;
+  if (limits === undefined) return null;
+  return isCount(limits.maxContents) && isCount(limits.maxBytes) ? limits : null;
 }
 
 export function chunkSizeOf(config: ServerMachineConfig): number {

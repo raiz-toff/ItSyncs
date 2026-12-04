@@ -40,6 +40,7 @@ import {
   type VersionFacts,
 } from "@obsidockd/server-store";
 import { type DataSafety, dataSafetyOf } from "./data-safety.js";
+import type { GroupingStore } from "./group-commit.js";
 import { errorFields, type Logger } from "./log.js";
 import { serverRules } from "./rules.js";
 import { NodeCrypto } from "./runtime-ports.js";
@@ -119,6 +120,8 @@ export interface AdminStorage {
 
 export interface Storage {
   readonly store: ServerStore;
+  /** The store's part in commits made in a group. Absent: every commit is flushed as it is made. */
+  readonly grouping?: GroupingStore;
   readonly retention: RetentionPort;
   readonly evidence: RestoreEvidencePort;
   readonly crypto: CryptoPort;
@@ -185,6 +188,7 @@ export function openDiskStorage(options: DiskStorageOptions): Storage {
   const secret = store.secret();
   return {
     store: portOf(store, log),
+    grouping: store,
     retention: new KeepEverything(
       (vault, hash) => store.contentHeld(vault, hash),
       () => {
@@ -399,7 +403,17 @@ function portOf(store: SqliteServerStore, log: Logger): ServerStore {
     readDeviceStates: (vault) => store.readDeviceStates(vault),
     readPending: (vault) => store.readPending(vault),
     scanDisk: (vault) => store.scanDisk(vault),
-    storeContent: (command) => store.storeContent(command),
+    storeContent: async (command) => {
+      try {
+        await store.storeContent(command);
+      } catch (cause) {
+        // Content of a push that found the disk full is not kept. Its operation is then answered
+        // `content-missing`, and the upload that follows is refused in the way a device knows.
+        const sent = command.source.kind === "bytes" && command.source.from !== undefined;
+        if (!sent || !full(cause)) throw cause;
+        log.error("disk-full", { vault: command.vault, device: command.source.from?.device });
+      }
+    },
     commit: (transaction) => store.commit(transaction),
     applyPlainFile: (step) => store.applyPlainFile(step),
     openUpload: (command) => store.openUpload(command),

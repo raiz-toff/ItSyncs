@@ -147,9 +147,11 @@ test("the first start, step by step, then a sign-in from another browser", async
   const { client } = open(app.url);
   await client.refresh();
   assert.deepEqual(client.getSnapshot().firstStart, {
-    command: "docker exec itsyncs setup-code",
+    command: "itsyncs setup-code",
     secure: true,
     address: null,
+    runsIn: "direct",
+    withData: false,
   });
   assert.deepEqual(await client.checkCode("nonsense"), { kind: "problem", problem: "wrong" });
   const code = app.app.admin?.setupCode() ?? "";

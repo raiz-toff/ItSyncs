@@ -258,8 +258,30 @@ export interface DeviceStateFacts {
   readonly entriesBehind: SafeCount | null;
 }
 
+/** One content with its bytes. */
+export interface ContentBytes {
+  readonly hash: ContentHash;
+  readonly size: ByteSize;
+  readonly bytes: Uint8Array;
+}
+
 export type ContentSource =
-  | { readonly kind: "bytes"; readonly bytes: Uint8Array }
+  | {
+      readonly kind: "bytes";
+      readonly bytes: Uint8Array;
+      /**
+       * Set for content a device sent inside a push: the device and the epoch, as an upload session
+       * names them. A store may then keep it as it keeps the content of a finished upload of that
+       * device, which ends with the abandoned uploads when no revision comes to use it.
+       */
+      readonly from?: { readonly device: DeviceId; readonly epoch: EpochId };
+      /**
+       * The contents the next `store-content` effects of the same request bring, in their order.
+       * A store may keep them now, together with this one. Each still gets its own effect, which
+       * then finds it held. A store that ignores this keeps them one by one, with the same result.
+       */
+      readonly ahead?: readonly ContentBytes[];
+    }
   /** Content already assembled by an upload session. */
   | { readonly kind: "upload" }
   /** Read from a disk finding's path and verified against the hash before it is retained (FR-139). */

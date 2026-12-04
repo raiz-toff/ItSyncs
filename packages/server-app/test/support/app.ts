@@ -23,6 +23,8 @@ export function testConfig(env: Record<string, string> = {}): AppConfig {
     ITSYNCS_LOG_LEVEL: "debug",
     // These tests are about devices. Those about the first start say "no".
     ITSYNCS_WITHOUT_ADMIN: "yes",
+    // No test asks GitHub anything. Those about the update check name a stand-in on this machine.
+    ITSYNCS_UPDATE_CHECK: "no",
     ...env,
   });
 }

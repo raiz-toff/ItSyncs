@@ -105,6 +105,17 @@ export class Write extends Reader {
   }
 }
 
+/**
+ * How a commit reaches the disk. `flushed`: the write-ahead log is flushed before the commit returns
+ * (synchronous=FULL), as every commit was before commits could be grouped. `grouped`: the commit is
+ * written to the log and left to `JournalDatabase.flush`, which flushes the log once for every
+ * commit made this way. Until then a kill of the process loses none of them, because the system
+ * holds what was written; a power cut may lose the last of them, and never one without every commit
+ * after it: SQLite reads the log back up to its last whole commit, so what remains is the commits
+ * up to some moment, in order, and nothing of the rest.
+ */
+export type Durability = "flushed" | "grouped";
+
 /** A transaction whose statements ran and which is not committed. */
 export interface OpenTransaction<T> {
   readonly result: T;
@@ -122,6 +133,8 @@ export class JournalDatabase {
   /** Reads what is committed and flushed. */
   readonly read: Read;
   readonly #point: () => void;
+  /** True while a grouped commit waits for `flush`. */
+  #unflushed = false;
 
   private constructor(writer: DatabaseSync, reader: DatabaseSync, point: () => void) {
     this.#writer = writer;
@@ -174,37 +187,90 @@ export class JournalDatabase {
     return [settingsOf(this.#writer), settingsOf(this.#readerConnection)];
   }
 
-  /** Runs `change` in one transaction and returns once it is flushed. A throw commits nothing. */
-  transaction<T>(change: (write: Write) => T): T {
-    const open = this.begin(change);
+  /**
+   * Runs `change` in one transaction and returns once it is flushed, or, when `grouped`, once it is
+   * written and waits for `flush`. A throw commits nothing.
+   */
+  transaction<T>(change: (write: Write) => T, durability: Durability = "flushed"): T {
+    const open = this.begin(change, durability);
     open.commit();
     return open.result;
   }
 
   /** Runs `change` in a transaction and leaves it open. A throw commits nothing. */
-  begin<T>(change: (write: Write) => T): OpenTransaction<T> {
+  begin<T>(change: (write: Write) => T, durability: Durability = "flushed"): OpenTransaction<T> {
     this.#point();
-    guarded(() => this.#writer.exec("BEGIN IMMEDIATE"));
-    return this.#orRollback(() => {
+    const grouped = durability === "grouped";
+    // SQLite takes the setting only outside a transaction. It goes back as the transaction ends.
+    if (grouped) guarded(() => this.#writer.exec("PRAGMA synchronous = NORMAL"));
+    try {
+      guarded(() => this.#writer.exec("BEGIN IMMEDIATE"));
+    } catch (error) {
+      if (grouped) this.#flushEveryCommit();
+      throw error;
+    }
+    return this.#orRollback(grouped, () => {
       const result = change(this.#write);
       return {
         result,
         commit: () => {
-          this.#orRollback(() => {
+          this.#orRollback(grouped, () => {
             this.#point();
             guarded(() => this.#writer.exec("COMMIT"));
           });
+          if (grouped) {
+            this.#unflushed = true;
+            this.#flushEveryCommit();
+          }
           this.#point();
         },
       };
     });
   }
 
-  #orRollback<T>(run: () => T): T {
+  /** True while a grouped commit is written and not yet flushed. */
+  get unflushed(): boolean {
+    return this.#unflushed;
+  }
+
+  /**
+   * Flushes every grouped commit: one small flushed commit, whose flush of the write-ahead log
+   * covers all that was written to it before. Does nothing when no grouped commit waits. Only the
+   * journal's database has grouped commits, and with them the record this touches.
+   */
+  flush(): void {
+    if (!this.#unflushed) return;
+    this.#point();
+    guarded(() => {
+      this.#writer.exec("BEGIN IMMEDIATE");
+      try {
+        // A commit that touches no page is not written, and so flushes nothing; and SQLite does
+        // not touch a page to write what is already there. So one blank goes on and comes off again:
+        // the record ends as it was, byte for byte, and its page is written with the commit.
+        this.#writer.exec("UPDATE server_meta SET record = record || ' ' WHERE id = 1");
+        this.#writer.exec(
+          "UPDATE server_meta SET record = substr(record, 1, length(record) - 1) WHERE id = 1",
+        );
+        this.#writer.exec("COMMIT");
+      } catch (error) {
+        rollBack(this.#writer);
+        throw error;
+      }
+    });
+    this.#unflushed = false;
+    this.#point();
+  }
+
+  #flushEveryCommit(): void {
+    guarded(() => this.#writer.exec("PRAGMA synchronous = FULL"));
+  }
+
+  #orRollback<T>(grouped: boolean, run: () => T): T {
     try {
       return run();
     } catch (error) {
       rollBack(this.#writer);
+      if (grouped) this.#flushEveryCommit();
       throw error;
     }
   }

@@ -1,6 +1,7 @@
 import {
   type ChunkIndex,
   type ContentHash,
+  toByteSize,
   toChunkIndex,
   toServerTimeMs,
   type VaultId,
@@ -346,6 +347,30 @@ function record(write: Write, key: UploadKey, session: UploadSession, complete: 
     complete ? 1 : 0,
     encodeRecord(session),
   );
+}
+
+/**
+ * Records content a device sent whole, inside a push, as its finished upload of one chunk: the same
+ * record an upload leaves when its content is assembled. So the content has the life of uploaded
+ * content: its record goes when a revision uses it, and unused it ends with the abandoned uploads.
+ */
+export function recordFinishedUpload(
+  write: Write,
+  key: UploadKey & Pick<UploadSession, "epoch">,
+  size: number,
+  nowMs: number,
+): void {
+  const session: UploadSession = {
+    vaultId: key.vault,
+    deviceId: key.device,
+    contentHash: key.hash,
+    epoch: key.epoch,
+    chunkSize: toByteSize(Math.max(1, size)),
+    totalSize: toByteSize(size),
+    received: [toChunkIndex(0)],
+    lastActivityAt: toServerTimeMs(nowMs),
+  };
+  record(write, key, session, true);
 }
 
 function forget(write: Write, key: UploadKey): void {

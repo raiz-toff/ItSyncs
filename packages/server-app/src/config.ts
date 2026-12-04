@@ -6,6 +6,7 @@ import { BlockList, isIP } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { VaultId } from "@obsidockd/protocol";
+import { isRunsIn, RUNS_IN, type RunsIn } from "./how-it-runs.js";
 import { LOG_LEVELS, type LogLevel } from "./log.js";
 import { oldSettingWarnings, settingSuffix, settingsUnderOneName } from "./old-names.js";
 
@@ -38,6 +39,12 @@ export interface AppConfig {
   readonly resetAdmin: boolean;
   /** Lines about the admin's account name the address that asked. */
   readonly logAddresses: boolean;
+  /** False: this server asks nobody whether a newer version exists, whatever the page says. */
+  readonly updateCheck: boolean;
+  /** For tests alone: a stand-in for GitHub on this machine itself. Null: GitHub is asked. */
+  readonly updateCheckTestUrl: string | null;
+  /** How this server was started, which decides the commands the page shows. */
+  readonly runsIn: RunsIn;
 }
 
 export class ConfigError extends Error {
@@ -112,6 +119,9 @@ const KNOWN = [
   "ITSYNCS_RESET_ADMIN",
   "ITSYNCS_LOG_ADDRESSES",
   "ITSYNCS_TEST_SERVER",
+  "ITSYNCS_UPDATE_CHECK",
+  "ITSYNCS_UPDATE_CHECK_TEST_URL",
+  "ITSYNCS_RUNS_IN",
 ] as const;
 type Variable = (typeof KNOWN)[number];
 
@@ -157,6 +167,20 @@ export function loadConfig(given: Readonly<Record<string, string | undefined>>):
     throw new ConfigError("ITSYNCS_PUBLIC_URL must be an http or https address");
   }
   const basePath = publicUrl === "" ? "/" : basePathOf(publicUrl);
+  const updateCheck = read("ITSYNCS_UPDATE_CHECK", "yes");
+  if (!["yes", "no", "on", "off"].includes(updateCheck)) {
+    throw new ConfigError("ITSYNCS_UPDATE_CHECK must be yes or no");
+  }
+  const testUrl = read("ITSYNCS_UPDATE_CHECK_TEST_URL", "");
+  if (testUrl !== "" && !isThisMachine(testUrl)) {
+    throw new ConfigError(
+      "ITSYNCS_UPDATE_CHECK_TEST_URL is for tests and must be an http address on 127.0.0.1",
+    );
+  }
+  const runsIn = read("ITSYNCS_RUNS_IN", "direct");
+  if (!isRunsIn(runsIn)) {
+    throw new ConfigError(`ITSYNCS_RUNS_IN must be one of ${RUNS_IN.join(", ")}`);
+  }
   return {
     dataDir: path.resolve(read("ITSYNCS_DATA_DIR", "/data")),
     host,
@@ -174,6 +198,9 @@ export function loadConfig(given: Readonly<Record<string, string | undefined>>):
     withoutAdmin: isYes("ITSYNCS_WITHOUT_ADMIN"),
     resetAdmin: isYes("ITSYNCS_RESET_ADMIN"),
     logAddresses: isYes("ITSYNCS_LOG_ADDRESSES"),
+    updateCheck: updateCheck === "yes" || updateCheck === "on",
+    updateCheckTestUrl: testUrl === "" ? null : testUrl,
+    runsIn,
   };
 }
 
@@ -184,6 +211,13 @@ function basePathOf(address: string): string {
     throw new ConfigError("ITSYNCS_PUBLIC_URL may have a simple path and nothing after it");
   }
   return pathname.endsWith("/") ? pathname : `${pathname}/`;
+}
+
+/** A plain HTTP address on this machine itself, by its number. Nothing else stands in for GitHub. */
+function isThisMachine(text: string): boolean {
+  if (!URL.canParse(text)) return false;
+  const { protocol, hostname, username, password } = new URL(text);
+  return protocol === "http:" && hostname === "127.0.0.1" && username === "" && password === "";
 }
 
 export function isHttpUrl(text: string): boolean {

@@ -21,33 +21,37 @@ A plugin for Obsidian that keeps a vault the same on all your devices, through y
 
 ## Install it
 
-[Install the plugin and connect a device](../../docs/INSTALL-PLUGIN.md) says how to get the plugin, with BRAT or by hand, and how to connect a device. You need your own server first: [Install with Docker](../../docs/INSTALL-DOCKER.md).
+[Install the plugin](../../docs/INSTALL-PLUGIN.md) says how to get the plugin, with BRAT or by hand, and [Connect a device](../../docs/CONNECT-A-DEVICE.md) how to connect it. You need your own server first: [Install with Docker](../../docs/INSTALL-DOCKER.md). All guides: [docs](../../docs/README.md).
 
 ## When something looks wrong
 
 Nothing here deletes your files. If in doubt, pause sync, and make a copy of the vault's folder.
 
-| You see                                      | Do this                                                                                                             |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| "Not started"                                | You have not answered the first screen yet. Run the command "Connect to a server", tick the box, and press Continue |
-| "Waiting for your answer"                    | Another sync tool was found on the vault. Press Review, read it, and choose                                         |
-| "Paused"                                     | You paused sync. Press Resume in the status bar                                                                     |
-| "First sync not started"                     | Run the command "Connect to a server", look at the numbers, and start                                               |
-| "No server answers"                          | Is the server running? Is the address right? On a phone: is Tailscale on?                                           |
-| "That code does not match" or "already used" | Make a new code                                                                                                     |
-| "This address starts with http"              | Plain `http` works only for `127.0.0.1` and `localhost`, so only on the server's own computer                       |
-| "Set up the server first"                    | Open the server's page in a browser and choose a password. The device then goes on by itself                        |
-| "Server asks to wait"                        | Nothing. It goes on by itself                                                                                       |
-| "No secure connection"                       | The phone does not trust the certificate. Use Tailscale, or a real domain                                           |
-| "Offline" for more than a minute             | Open the panel, press the round arrow (Sync now). Run the command "Test the connection"                             |
-| "Needs you"                                  | Open the panel. Each line says what happened and what you can do. Waiting is always safe                            |
-| "Another window syncs this vault"            | The same vault is open twice. Close one window                                                                      |
-| "Sync stopped"                               | Copy the log (below). Then press Sync now                                                                           |
-| This device is full                          | Make room, then press Try now. Your changes are kept                                                                |
-| A file named like `plan (conflict).md`       | A conflict copy: two versions were kept. Run "Show files with two versions", compare them, and keep one             |
-| A folder `.sync-tmp` in the vault            | It is the plugin's own. It should be empty. If it is not, leave it, and send the log                                |
+| You see                                                                       | Do this                                                                                                                                           |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Not started"                                                                 | You have not answered the first screen yet. Press **Read and choose**, or run the command "Connect to a server". Tick the box, and press Continue |
+| "Waiting for your answer"                                                     | Another sync tool was found on the vault. Press **Review**, read it, and choose                                                                   |
+| "Paused"                                                                      | You paused sync. Press **Resume sync**                                                                                                            |
+| "First sync not started"                                                      | Run the command "Connect to a server", look at the numbers, and press **Start first sync**                                                        |
+| "No server answers at ..."                                                    | Is the server running? Is the address right? On a phone: is Tailscale on?                                                                         |
+| "That code does not match, or it has expired" or "This code was already used" | Make a new code on the admin page                                                                                                                 |
+| "This address starts with "http", which is not secure"                        | Use the address that starts with `https`. Plain `http` works only for `127.0.0.1` and `localhost`, so only on the server's own computer           |
+| "Set up the server first"                                                     | Open the server's address in a browser and choose a password. The device then goes on by itself                                                   |
+| "Server asks to wait"                                                         | Nothing. It goes on by itself                                                                                                                     |
+| "A secure connection to the server could not be made"                         | The device does not trust the server's certificate. Use Tailscale, or a real domain                                                               |
+| "Offline" for more than a minute                                              | Open the panel, press the round arrow (**Sync now**). Run the command "Test the connection"                                                       |
+| "1 item needs attention", or a larger number                                  | Open the panel and look at the list **Needs attention**. Each item says what happened, what is kept, and what you can do. Waiting is always safe  |
+| "Another window syncs this vault"                                             | The same vault is open twice. Close one window                                                                                                    |
+| "Sync stopped"                                                                | Copy the details for support (below), and report the problem. Then press **Sync now**                                                             |
+| "Device full: sync paused"                                                    | Make room, then press **Try now**. Your changes are kept                                                                                          |
+| "Update needed"                                                               | Update the plugin. If it is up to date, the server's owner updates the server. Your files and unsent changes are kept                             |
+| "Connect again"                                                               | The server no longer accepts this device. Run the command "Connect to a server" with a new code. Your files are kept                              |
+| A file named like `plan (conflict from Phone, 2026-12-02 14.05).md`           | A conflict copy: the file was changed in two places, and both versions are kept. Run the command "Show conflicts", compare them, and keep one     |
+| A folder `.sync-tmp` in the vault                                             | It is the plugin's own. It should be empty. If it is not, leave it, and send the details for support                                              |
 
-### Collect the log
+More, with the reasons: [Troubleshooting](../../docs/TROUBLESHOOTING.md), and [every message of the plugin](../../docs/PROBLEM-CODES.md).
+
+### Copy the details for support
 
 1. Open the command palette (Ctrl+P, or Cmd+P on a Mac).
 2. Run **ItSyncs: Copy details for support**.
@@ -57,7 +61,7 @@ The details have codes, counts and times. They have no names of files, no text o
 
 ## Remove it
 
-- **Disconnect**: Settings, ItSyncs, Advanced, Disconnect. Your files stay. The server still lists the device until its owner removes it on the server's page.
+- **Disconnect**: Settings, ItSyncs, Advanced, Disconnect. Your files stay. The server still lists the device until its owner removes it on the admin page.
 - Then switch the plugin off, and delete its folder.
 - The plugin's database stays in Obsidian's own storage. It holds parts of your notes, and it goes when you clear Obsidian's data.
 
@@ -89,9 +93,9 @@ One constant in `packages/plugin/build.mjs`, `RELEASE_BEHAVIOUR`, chooses betwee
 | `release.mjs`       | The release folder. Fails when the versions disagree or the manifest breaks a rule of Obsidian's directory          |
 | `../plugin-e2e`     | The **built** plugin in a fake Obsidian, with the real server in a process of its own                               |
 
-What is reused: `plugin-host` (driver, vault adapter, timers, HTTP and hint client), `plugin-store` (IndexedDB), `device-core`, `protocol`, `ui` (every screen and word) and `obsidian-host` (Obsidian's controls). New here: the vault over Obsidian's API (`vault-io.ts`), the guard, pairing, the record of the pairing, the log, the activity record, and what the panel needs to know of the store and the server's answers (`watch.ts`). `sync-rules` has the path rules, the names of second copies and the merge of notes, for device and server.
+What is reused: `plugin-host` (driver, vault adapter, timers, HTTP and hint client), `plugin-store` (IndexedDB), `device-core`, `protocol`, `ui` (every screen and word) and `obsidian-host` (Obsidian's controls). New here: the vault over Obsidian's API (`vault-io.ts`), the guard, pairing, the record of the pairing, the log, the activity record, and what the panel needs to know of the store and the server's answers (`watch.ts`). `sync-rules` has the path rules, the names of conflict copies and the merge of notes, for device and server.
 
-**The path rules** are the server's own provisional ones (NFC and lower case). A test compares the two. **The merge** is new and careful: line by line, only for `.md`, only where the two changes have an unchanged line between them, and only when properties, code fences and tables are whole afterwards. Everything else becomes a second copy.
+**The path rules** are the server's own provisional ones (NFC and lower case). A test compares the two. **The merge** is new and careful: line by line, only for `.md`, only where the two changes have an unchanged line between them, and only when properties, code fences and tables are whole afterwards. Everything else becomes a conflict copy.
 
 **The token** is in `saveLocalStorage`, outside the vault. `data.json` is not used.
 

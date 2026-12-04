@@ -42,6 +42,7 @@ import type {
   ContentFacts,
   PasskeyFacts,
   PasskeysFacts,
+  UpdateFacts,
 } from "#src/data/facts.js";
 import { admin, fakeDeleted, fakeFiles, fakeStorage, fakeVersions } from "./scenes.js";
 
@@ -65,6 +66,11 @@ export interface FakeOptions {
   readonly proofOld?: boolean;
   /** The authenticator app is on, also where the page is signed out and no facts say so. */
   readonly authenticator?: boolean;
+  /**
+   * What "Check now" finds at the made-up GitHub: a version, or `nobody` for a server that reaches
+   * no one. Left out: what the scene shows already.
+   */
+  readonly finds?: string | null;
 }
 
 /** What the demo's server hands an authenticator app. It opens nothing anywhere. */
@@ -308,6 +314,10 @@ export class FakeAdminClient implements AdminClient {
       "dismiss-alert",
       "bring-alert-back",
       "set-default-set",
+      "check-for-update",
+      "set-update-check",
+      "dismiss-update",
+      "show-update",
     ];
     const whileHeld = [...ACTIONS_WHILE_HELD, ...free] as readonly string[];
     if (facts !== null && facts.server.hold !== null && !whileHeld.includes(command.kind)) {
@@ -424,12 +434,55 @@ export class FakeAdminClient implements AdminClient {
       case "restore-version":
       case "export-vault":
         return done;
+      case "check-for-update":
+      case "set-update-check":
+      case "dismiss-update":
+      case "show-update":
+        return this.#update(facts, command);
       default:
         return command satisfies never;
     }
   }
 
   #dismissed: ServerFacts["alerts"][number][] = [];
+
+  /** As the server: it asks its GitHub, turns the check on or off, and hides a notice. */
+  #update(
+    facts: AdminFacts,
+    command: Extract<
+      Command,
+      { kind: "check-for-update" | "set-update-check" | "dismiss-update" | "show-update" }
+    >,
+  ): Answer {
+    const update = facts.settings.update ?? null;
+    if (update === null) return refused("off");
+    const put = (patch: Partial<UpdateFacts>): Answer =>
+      this.#facts({ ...facts, settings: { ...facts.settings, update: { ...update, ...patch } } });
+    if (command.kind === "set-update-check") {
+      if (update.check === "off-by-setting") return refused("off-by-setting");
+      return command.on
+        ? put({ check: "on", checkedAt: FAKE_CLOCK.nowMs, result: "current" })
+        : put({ check: "off", checkedAt: null, result: null, latest: null, dismissed: false });
+    }
+    if (command.kind === "check-for-update") {
+      if (update.check !== "on") return refused("off");
+      if (this.#checked) return refused("too-soon");
+      this.#checked = true;
+      const finds = this.#options.finds ?? update.latest;
+      if (finds === "nobody") return put({ checkedAt: FAKE_CLOCK.nowMs, result: "not-reached" });
+      return put({
+        checkedAt: FAKE_CLOCK.nowMs,
+        result: finds === null ? "current" : "newer",
+        latest: finds,
+        dismissed: finds === update.latest && update.dismissed,
+      });
+    }
+    if (command.target !== update.latest) return refused("unknown-target");
+    return put({ dismissed: command.kind === "dismiss-update" });
+  }
+
+  /** "Check now" was pressed a moment ago. */
+  #checked = false;
 
   #decide(facts: AdminFacts, target: string, state: DeleteHoldState): Answer {
     const hold = facts.server.holds.find((x) => x.holdId === target);

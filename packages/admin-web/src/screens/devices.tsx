@@ -35,7 +35,8 @@ import { Sheet, SheetBody } from "../components/ui/overlay.js";
 import { WINDOW_FROM } from "../components/virtual.js";
 import { cn } from "../lib/cn.js";
 import { hrefOf } from "../lib/route.js";
-import { DEVICE_STATE_NOT_TOLD, DONE, NOT_HERE, NOT_KNOWN, UNDO } from "../words.js";
+import { olderThan } from "../lib/versions.js";
+import { DEVICE_STATE_NOT_TOLD, DONE, NOT_HERE, NOT_KNOWN, UNDO, UPDATES } from "../words.js";
 import { AddDevice } from "./add-device.js";
 
 const helper = createColumnHelper<DeviceRowVm>();
@@ -53,9 +54,12 @@ const SORT_WORDS = { asc: "ascending", desc: "descending" } as const;
 function DeviceDetails({
   row,
   known,
+  server,
 }: {
   readonly row: DeviceRowVm;
   readonly known: boolean;
+  /** The version of the server, when this device's plugin is older than it. Null: it is not. */
+  readonly server: string | null;
 }): ReactNode {
   return (
     <SheetBody>
@@ -68,11 +72,17 @@ function DeviceDetails({
           {note}
         </p>
       ))}
+      {server === null ? null : (
+        <p className="measure text-muted-foreground">{UPDATES.olderPluginHelp(server)}</p>
+      )}
       <KeyValues
         rows={[
           ["Vault", row.vault],
           ["Device type", row.platform],
-          ["Plugin version", row.version],
+          [
+            "Plugin version",
+            server === null ? row.version : `${row.version}, ${UPDATES.olderPlugin(server)}`,
+          ],
           ["Connected", <Time key="c" time={row.connected} />],
           ["Last seen", known ? <Time key="t" time={row.lastSeen} /> : NOT_KNOWN],
           ["Changes it has not received", row.behind],
@@ -135,6 +145,8 @@ export function RenameDevice({
 export function Devices(): ReactNode {
   const app = useApp();
   const facts = useFacts();
+  /** The server's version. A device whose plugin is older is marked, calmly: it still syncs. */
+  const { version } = facts.settings;
   const { server } = facts;
   const [adding, setAdding] = useState(false);
   const [again, setAgain] = useState<{ id: string; name: string; vaultId: string } | null>(null);
@@ -213,6 +225,7 @@ export function Devices(): ReactNode {
             </button>
             <span className="block text-sm text-muted-foreground">
               {row.vault}, {row.platform}, plugin {row.version}
+              {olderThan(row.version, version) ? `, ${UPDATES.olderPlugin(version ?? "")}` : null}
             </span>
           </span>
         </td>
@@ -366,7 +379,13 @@ export function Devices(): ReactNode {
           )
         }
       >
-        {details === null ? null : <DeviceDetails row={details} known={facts.deviceStateKnown} />}
+        {details === null ? null : (
+          <DeviceDetails
+            row={details}
+            known={facts.deviceStateKnown}
+            server={olderThan(details.version, version) ? version : null}
+          />
+        )}
       </Sheet>
       <RenameDevice device={renaming} onClose={() => setRenaming(null)} />
       <AddDevice

@@ -1,0 +1,17 @@
+# Builds the ItSyncs server from this source, in place of the published image.
+# Most people do not need this file: compose.yaml alone downloads the server.
+#
+# Use it together with compose.yaml, in the top folder of the source:
+#
+#   docker compose -f compose.yaml -f compose.build.yaml up -d --build
+#
+# Use the same two -f options with every other `docker compose` command, for example
+#   docker compose -f compose.yaml -f compose.build.yaml logs
+
+services:
+  itsyncs:
+    image: itsyncs:local # built on this computer, never downloaded
+    pull_policy: build
+    build:
+      context: .
+      dockerfile: packages/server-app/docker/Dockerfile

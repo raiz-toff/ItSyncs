@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { connect } from "node:net";
 import { type TestContext, test } from "node:test";
 import { CLOSE } from "#src/live.js";
-import { type RunningApp, type StartOptions, startApp, until } from "./support/app.js";
+import { post, type RunningApp, type StartOptions, startApp, until } from "./support/app.js";
 import { RawDevice } from "./support/raw-device.js";
 
 interface Client {
@@ -216,4 +216,68 @@ test("a stop closes the sockets and says why", async (t) => {
   await app.stop();
   await ended(client);
   assert.equal(client.code, CLOSE.stopping);
+});
+
+/** The first line of the answer to a request that asks for the live-update socket. */
+async function upgradeAnswer(app: RunningApp, headers: readonly string[]): Promise<string> {
+  const { port } = new URL(app.url);
+  const raw = connect(Number(port), "127.0.0.1");
+  raw.on("error", () => {});
+  try {
+    raw.write(
+      [
+        "GET /sync/live HTTP/1.1",
+        "host: localhost",
+        "connection: Upgrade",
+        "upgrade: websocket",
+        "sec-websocket-version: 13",
+        `sec-websocket-key: ${Buffer.alloc(16).toString("base64")}`,
+        ...headers,
+        "",
+        "",
+      ].join("\r\n"),
+    );
+    const data = await new Promise<Buffer>((resolve, reject) => {
+      raw.once("data", resolve);
+      raw.once("close", () => reject(new Error("closed without an answer")));
+    });
+    return data.toString("latin1").split("\r\n")[0] ?? "";
+  } finally {
+    raw.destroy();
+  }
+}
+
+test("behind a trusted proxy the live socket opens for wss as for https, and plain ws is refused", async (t) => {
+  // Traefik says wss for a WebSocket that came over HTTPS, and ws for one over plain HTTP.
+  const app = await startApp(t, { env: { ITSYNCS_TRUSTED_PROXIES: "127.0.0.1/32" } });
+  const OPENED = "HTTP/1.1 101 Switching Protocols";
+  const REFUSED = "HTTP/1.1 403 Forbidden";
+  assert.equal(await upgradeAnswer(app, ["x-forwarded-proto: https"]), OPENED);
+  assert.equal(await upgradeAnswer(app, ["x-forwarded-proto: wss"]), OPENED);
+  assert.equal(await upgradeAnswer(app, ["x-forwarded-proto: ws"]), REFUSED);
+  assert.equal(await upgradeAnswer(app, ["x-forwarded-proto: http"]), REFUSED);
+  assert.equal(await upgradeAnswer(app, []), REFUSED);
+  // A route is no WebSocket: wss says nothing there, as before.
+  const route = await post(
+    `${app.url}/sync/capabilities`,
+    { kind: "capabilities", version: 1 },
+    { headers: { "x-forwarded-proto": "wss" } },
+  );
+  assert.deepEqual([route.status, route.body.error], [403, "https-required"]);
+  await until(() => app.app.live.count() === 0, "the sockets are gone");
+});
+
+test("a peer that is not a trusted proxy is not believed when it says wss", async (t) => {
+  // No proxy is trusted. This machine's own request is taken, until a forwarded line says that it
+  // crossed a network: then it is plain HTTP, whatever the line claims.
+  const app = await startApp(t);
+  assert.equal(await upgradeAnswer(app, []), "HTTP/1.1 101 Switching Protocols");
+  for (const proto of ["wss", "ws", "https"]) {
+    assert.equal(
+      await upgradeAnswer(app, [`x-forwarded-proto: ${proto}`]),
+      "HTTP/1.1 403 Forbidden",
+      proto,
+    );
+  }
+  await until(() => app.app.live.count() === 0, "the sockets are gone");
 });

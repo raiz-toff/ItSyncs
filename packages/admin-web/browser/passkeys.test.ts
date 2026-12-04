@@ -65,6 +65,8 @@ before(async () => {
     ITSYNCS_PUBLIC_URL: at("localhost"),
     ITSYNCS_ALLOWED_HOSTS: `localhost,127.0.0.1,${PLAIN_NAME}`,
     ITSYNCS_WEB_DIR: WEB,
+    // No test asks GitHub anything.
+    ITSYNCS_UPDATE_CHECK: "no",
     ITSYNCS_LOG_LEVEL: "info",
   };
   server = spawn(process.execPath, [CLI, "serve"], { env, stdio: ["ignore", "pipe", "pipe"] });

@@ -25,6 +25,7 @@ import {
   type ColdStartBeginRequest,
   type ConfirmHeldRequest,
   type DeviceReport,
+  type InlineContent,
   type ManifestRequest,
   type OfferRequest,
   type PullRequest,
@@ -64,6 +65,7 @@ import type {
 import { OUTCOMES, REJECTION_CODES } from "../outcomes.js";
 import { type Decoded, fail } from "./result.js";
 import {
+  added,
   array,
   boolean,
   byteSize,
@@ -205,10 +207,16 @@ const envelopeShape = {
   report: deviceReport,
 };
 
+export const inlineContent: Codec<InlineContent> = object({
+  hash: contentHash,
+  bytes: base64Bytes,
+});
+
 export const pushRequest: Codec<PushRequest> = object({
   ...envelopeShape,
   kind: literal("push"),
   operations: array(operation),
+  contents: added(array(inlineContent)),
 });
 export const pullRequest: Codec<PullRequest> = object({
   ...envelopeShape,
@@ -322,6 +330,7 @@ export const downloadRequest: Codec<DownloadRequest> = object({
   source: downloadSource,
   offset: byteSize,
   length: byteSize,
+  more: added(array(contentHash)),
 });
 
 export const transferRequest: Codec<TransferRequest> = variants<TransferRequest>(
@@ -531,6 +540,7 @@ const downloadResponse: Codec<DownloadResponse> = object({
       state: oneOf("revision state", ["live", "deleted"] as const),
     }),
   ),
+  more: added(array(object({ hash: contentHash, bytes: base64Bytes }))),
 });
 
 const downloadNotHeldResponse: Codec<DownloadNotHeldResponse> = object({
@@ -561,6 +571,8 @@ export const capabilitiesResponse: Codec<CapabilitiesResponse> = object({
   previousVersion: nullable(safeCount),
   chunkSize: byteSize,
   singleHost: literalTrue,
+  inlineContent: added(object({ maxContentBytes: byteSize, maxRequestBytes: byteSize })),
+  downloadMany: added(object({ maxContents: safeCount, maxBytes: byteSize })),
 });
 
 export const hint: Codec<Hint> = object({

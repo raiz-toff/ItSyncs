@@ -66,6 +66,8 @@ export class Server {
       ITSYNCS_LISTEN: `127.0.0.1:${port}`,
       ITSYNCS_CONTROL_SOCKET: this.#socket,
       ITSYNCS_LOG_LEVEL: "debug",
+      // No test asks GitHub anything.
+      ITSYNCS_UPDATE_CHECK: "no",
       // A test that is not about the first start needs no admin.
       ITSYNCS_WITHOUT_ADMIN: "yes",
       ...env,

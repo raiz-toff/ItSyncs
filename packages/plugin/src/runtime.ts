@@ -149,6 +149,9 @@ export class SyncRuntime {
         vault: record.vault as VaultId,
         chunkSize: Math.min(LARGEST_CHUNK, Math.max(SMALLEST_CHUNK, chunk)),
         softwareVersion: env.pluginVersion,
+        // Small files travel in batches where the server says it can take them; with a server
+        // that says nothing of it, each goes alone as before.
+        batching: true,
         capabilities: platformCapabilities({
           platform: env.platform,
           root: env.vaultFolder ?? null,

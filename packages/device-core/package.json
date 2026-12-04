@@ -6,7 +6,8 @@
   "exports": {
     "./package.json": "./package.json",
     ".": "./dist/src/index.js",
-    "./testing": "./dist/src/testing/index.js"
+    "./testing": "./dist/src/testing/index.js",
+    "./attach": "./dist/src/push/attach.js"
   },
   "imports": {
     "#src/*": "./dist/src/*"

@@ -6,10 +6,12 @@ import type { DeviceRecord } from "@obsidockd/server-core";
 import type { AdminRecords, FileRow, RecordedAlert, VersionFacts } from "@obsidockd/server-store";
 import type { AppConfig } from "../config.js";
 import type { ServerDriver } from "../driver.js";
+import { ownerCommands } from "../how-it-runs.js";
 import type { PairingCodes } from "../pairing.js";
 import { DELETES_PER_DAY } from "../standins.js";
 import type { JournalView, Overview } from "../storage.js";
 import type { DeviceTokens, ListedDevice } from "../tokens.js";
+import type { UpdateCheck } from "../update-check.js";
 import { type DiskLevel, diskFacts } from "./disk-level.js";
 
 const DISK_RESULT: Readonly<Record<DiskLevel, string>> = {
@@ -36,6 +38,7 @@ export interface ViewsOptions {
   readonly journal: JournalView;
   readonly version: string;
   readonly nowMs: () => number;
+  readonly updates?: UpdateCheck | null;
 }
 
 /** A question the server cannot read. */
@@ -191,6 +194,7 @@ export class AdminViews {
       records.setting("default-set"),
       records.recoveryCodesLeft(),
       records.recoveryCodesSaved(),
+      this.#options.updates?.mark() ?? "",
     ]);
     if (seen !== this.#seen) {
       this.#seen = seen;
@@ -509,9 +513,16 @@ export class AdminViews {
   }
 
   settings(https: boolean): unknown {
-    const { config, records, version } = this.#options;
+    const { config, records, version, updates } = this.#options;
+    const commands = ownerCommands(config);
     return {
       version,
+      // The command that makes a backup, as it fits how this server was started.
+      backup: { command: commands.backup, runsIn: commands.runsIn, withData: commands.withData },
+      // Whether a newer version exists, and the commands of an update that fit this server.
+      ...(updates === undefined || updates === null
+        ? {}
+        : { update: { ...updates.view(), ...commands } }),
       address: config.publicUrl,
       https,
       historyDays: null,

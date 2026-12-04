@@ -20,9 +20,53 @@ import type { DeviceInput } from "./inputs.js";
 import type { DeviceState, ServerCapabilitiesState } from "./state.js";
 import { decideFromCapabilities, sendingAt } from "./versions.js";
 
-/** Whether this device reads the server's capabilities at all: only with several versions. */
+/**
+ * Whether this device reads the server's capabilities at all: with several versions, or when it
+ * may send contents in batches, which only the server's own word allows.
+ */
 export function asksForCapabilities(state: DeviceState): boolean {
-  return state.settings.supportedVersions.length > 1;
+  return state.settings.supportedVersions.length > 1 || state.settings.batching;
+}
+
+const isLimit = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+
+/** What the server said of batches, read strictly: anything else than two positive limits is nothing. */
+function batchesOf(
+  state: DeviceState,
+  capabilities: CapabilitiesResponse,
+): Omit<Extract<ServerCapabilitiesState, { kind: "known" }>, "kind"> {
+  if (!state.settings.batching) return {};
+  const { inlineContent: inline, downloadMany: many } = capabilities;
+  return {
+    ...(inline != null && isLimit(inline.maxContentBytes) && isLimit(inline.maxRequestBytes)
+      ? {
+          inlineContent: {
+            maxContentBytes: inline.maxContentBytes,
+            maxRequestBytes: inline.maxRequestBytes,
+          },
+        }
+      : {}),
+    ...(many != null && isLimit(many.maxContents) && isLimit(many.maxBytes)
+      ? { downloadMany: { maxContents: many.maxContents, maxBytes: many.maxBytes } }
+      : {}),
+  };
+}
+
+/** The server's limit for content inside a push, or null when none may be sent. */
+export function inlineContentLimits(
+  state: DeviceState,
+): { readonly maxContentBytes: number; readonly maxRequestBytes: number } | null {
+  const known = state.serverCapabilities;
+  return known?.kind === "known" ? (known.inlineContent ?? null) : null;
+}
+
+/** The server's limit for a download of many contents, or null when each is asked for alone. */
+export function downloadManyLimits(
+  state: DeviceState,
+): { readonly maxContents: number; readonly maxBytes: number } | null {
+  const known = state.serverCapabilities;
+  return known?.kind === "known" ? (known.downloadMany ?? null) : null;
 }
 
 function withCapabilities(state: DeviceState, next: ServerCapabilitiesState | null): DeviceState {
@@ -50,7 +94,7 @@ function couldSend(state: DeviceState): boolean {
 
 /** Acts on the server's answer: the version to send at, or a stop when none is shared. */
 function decide(state: DeviceState, capabilities: CapabilitiesResponse): DeviceState {
-  const known = withCapabilities(state, { kind: "known" });
+  const known = withCapabilities(state, { kind: "known", ...batchesOf(state, capabilities) });
   const decision = decideFromCapabilities(state.settings, capabilities);
   if (decision.kind === "send-at") {
     return { ...known, settings: sendingAt(state.settings, decision.version) };

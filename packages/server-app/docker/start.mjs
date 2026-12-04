@@ -17,7 +17,8 @@ function whatNext() {
     return [
       "ItSyncs runs, but it does not know its address yet. Do this now:",
       "",
-      "  1. Give this computer an HTTPS address. The guide says how: docs/INSTALL-DOCKER.md, step 2.",
+      "  1. Give this computer an HTTPS address. Step 2 of the guide says how:",
+      "     https://github.com/raiz-toff/ItSyncs/blob/main/docs/INSTALL-DOCKER.md",
       "  2. Write the address into compose.yaml, after ITSYNCS_PUBLIC_URL.",
       "  3. Run:  docker compose up -d",
     ];

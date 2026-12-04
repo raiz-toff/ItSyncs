@@ -57,13 +57,17 @@ import type {
   ActivityFacts,
   ActivityKind,
   AdminFacts,
+  CommandFacts,
   ConflictFacts,
   ContentFacts,
   PasskeyFacts,
   PasskeysFacts,
+  ResetCommandFacts,
   SettingFacts,
   UndoPointFacts,
+  UpdateFacts,
 } from "./facts.js";
+import { RUNS_IN } from "./facts.js";
 
 import { deletedPageOf, diskOf, RESTORED_AT_ONCE, restoreResultsOf, storageOf } from "./more.js";
 
@@ -98,6 +102,10 @@ const OFFERED: readonly string[] = [
   "set-default-set",
   "pair",
   "sign-in",
+  "check-for-update",
+  "set-update-check",
+  "dismiss-update",
+  "show-update",
 ];
 
 /** What only the server can say it does (spec 007). A server that says nothing of it does not. */
@@ -399,6 +407,49 @@ const NO_SETTINGS: SettingFacts = {
   defaultSet: null,
 };
 
+/** The same shape the server reads a version by. Nothing else is ever shown as one. */
+const VERSION = /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/;
+const version = (v: unknown): string | null =>
+  typeof v === "string" && VERSION.test(v) ? v : null;
+
+/** A command the server names: one line of plain characters, or nothing. */
+const commandLine = (v: unknown): string | null =>
+  typeof v === "string" && /^[\x20-\x7e]{1,200}$/.test(v) ? v : null;
+
+function updateOf(value: unknown): UpdateFacts | null {
+  if (!isJson(value)) return null;
+  const current = version(value.current);
+  const check = oneOf(["on", "off", "off-by-setting"] as const, value.check);
+  if (current === null || check === null) return null;
+  const latest = version(value.latest);
+  return {
+    current,
+    check,
+    checkedAt: timeOf(value.checkedAt),
+    result: oneOf(["newer", "current", "not-reached"] as const, value.result),
+    latest,
+    dismissed: latest !== null && value.dismissed === true,
+    runsIn: oneOf(RUNS_IN, value.runsIn) ?? "direct",
+    start: commandLine(value.start),
+    withData: value.withData === true,
+  };
+}
+
+/** The command that makes a backup, when the server names one. */
+function backupOf(value: unknown): CommandFacts | null {
+  if (!isJson(value)) return null;
+  const [said, runsIn] = [commandLine(value.command), oneOf(RUNS_IN, value.runsIn)];
+  if (said === null || runsIn === null) return null;
+  return { command: said, runsIn, withData: value.withData === true };
+}
+
+/** The command for a lost password, when the server names one. */
+function resetOf(state: Json): ResetCommandFacts | null {
+  const [said, runsIn] = [commandLine(state.resetCommand), oneOf(RUNS_IN, state.runsIn)];
+  if (said === null || runsIn === null) return null;
+  return { command: said, runsIn, withData: state.withData === true };
+}
+
 function settingsOf(row: Json): SettingFacts {
   return {
     version: text(row.version),
@@ -410,6 +461,8 @@ function settingsOf(row: Json): SettingFacts {
     deletesInOneGo: num(row.deletesInOneGo),
     deletesInOneDay: num(row.deletesInOneDay),
     defaultSet: SETS.find((set) => set.id === row.defaultSet)?.id ?? null,
+    update: updateOf(row.update),
+    backup: backupOf(row.backup),
   };
 }
 
@@ -693,12 +746,15 @@ export class HttpAdminClient implements AdminClient {
     if (typeof state === "number" || state.state !== "signed-in") this.#csrf = null;
     if (typeof state === "number" || state.state !== "first-start") {
       const told = typeof state !== "number" && typeof state.passkeys === "boolean";
+      const reset = typeof state === "number" ? null : resetOf(state);
       return {
         ...START,
         phase: "signed-out",
         ...(told ? { passkeysHere: state.passkeys === true } : {}),
+        ...(reset === null ? {} : { reset }),
       };
     }
+    const runsIn = oneOf(RUNS_IN, state.runsIn);
     return {
       ...START,
       phase: "first-start",
@@ -706,6 +762,7 @@ export class HttpAdminClient implements AdminClient {
         command: text(state.command) ?? "",
         secure: state.secure === true,
         address: text(state.address),
+        ...(runsIn === null ? {} : { runsIn, withData: state.withData === true }),
       },
     };
   }
@@ -809,6 +866,16 @@ export class HttpAdminClient implements AdminClient {
         return this.#post(command.kind, { id: Number(command.target) });
       case "set-default-set":
         return this.#post("default-set", { set: command.set });
+      case "check-for-update":
+        return this.#post("update-check", {});
+      case "set-update-check":
+        return this.#post("update-switch", { on: command.on });
+      case "dismiss-update":
+      case "show-update":
+        return this.#post("update-dismiss", {
+          version: command.target,
+          dismissed: command.kind === "dismiss-update",
+        });
       case "web-delete": {
         const seen = this.#findings.get(command.target);
         if (seen === undefined) {

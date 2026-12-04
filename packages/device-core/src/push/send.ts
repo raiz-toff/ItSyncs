@@ -34,6 +34,7 @@ import {
   refsOf,
 } from "../queue/base-resolution.js";
 import { rowsThat } from "../row-index.js";
+import { inlineContentLimits } from "../server-capabilities.js";
 import { MAX_PUSH_OPERATIONS, PULL_INTERVAL_MS } from "../settings.js";
 import type { Awaiting, DeviceState } from "../state.js";
 import { bindingOfFile, QUEUE } from "../tables.js";
@@ -126,6 +127,7 @@ function sendRequest(
   request: SequencedRequest,
   operationIds: readonly OperationId[],
   extra: readonly PlannedDeviceEffect[],
+  attach: readonly ContentHash[] = [],
 ): DeviceState {
   const counter = request.nonce.counter;
   draft.setState({
@@ -136,9 +138,42 @@ function sendRequest(
   const awaiting: Awaiting = { counter, kind: request.kind };
   return runEffects({ ...state, awaiting, pendingResponse: null }, [
     ...commitEffect(draft.transaction()),
-    { kind: "send", request },
+    attach.length === 0 ? { kind: "send", request } : { kind: "send", request, attach },
     ...extra,
   ]);
+}
+
+/**
+ * The contents this push carries inside it (`PushRequest.contents`): of each operation that was not
+ * yet answered `content-missing` (an operation that was has its content uploaded), every content
+ * the server's limit for one content allows, each once, while the push stays inside the server's
+ * limit for all of them. Content some bound file has as its base is left out, because the server
+ * holds it. Empty unless the server said it takes content inside a push.
+ */
+function attachedContents(state: DeviceState, items: readonly QueueItem[]): ContentHash[] {
+  const limits = inlineContentLimits(state);
+  if (limits === null) return [];
+  const refs: ContentRef[] = [];
+  for (const item of items) {
+    if (item.status === "deferred") continue;
+    const main = content(item.contentHash, item.contentSize);
+    if (main !== null) refs.push(main);
+    const device = content(item.deviceVersionHash, item.deviceVersionSize);
+    if (device !== null) refs.push(device);
+  }
+  if (refs.every((ref) => ref.size > limits.maxContentBytes)) return [];
+  const held = new Set<ContentHash>();
+  for (const binding of storeOf(state).bindings) held.add(binding.baseHash);
+  const out: ContentHash[] = [];
+  let total = 0;
+  for (const { hash, size } of refs) {
+    if (size > limits.maxContentBytes || held.has(hash)) continue;
+    if (total + size > limits.maxRequestBytes) continue;
+    held.add(hash);
+    total += size;
+    out.push(hash);
+  }
+  return out;
 }
 
 function nextCounter(store: DeviceStoreSnapshot): Counter {
@@ -231,11 +266,13 @@ export function sendPush(state: DeviceState, items: readonly QueueItem[]): Devic
   const draft = new Draft(store);
   const operations: Operation[] = [];
   const ids: OperationId[] = [];
+  const sent: QueueItem[] = [];
   for (const item of items) {
     const operation = operationOf(item);
     if (operation === null) continue;
     operations.push(operation);
     ids.push(item.operationId);
+    sent.push(item);
     if (item.status !== "sent") draft.putItem({ ...item, status: "sent" });
   }
   if (operations.length === 0) {
@@ -249,7 +286,8 @@ export function sendPush(state: DeviceState, items: readonly QueueItem[]): Devic
   const counter = nextCounter(store);
   const request: PushRequest = { ...envelope(state, "push", counter), kind: "push", operations };
   const startOps = state.work.startOps.filter((id) => !ids.includes(id));
-  return sendRequest(changeWork(state, { startOps }), draft, request, ids, []);
+  const attach = attachedContents(state, sent);
+  return sendRequest(changeWork(state, { startOps }), draft, request, ids, [], attach);
 }
 
 /**

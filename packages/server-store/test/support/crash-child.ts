@@ -70,6 +70,19 @@ function pointed(io: StoreIo): StoreIo {
     remove: before((name) => io.remove(name)),
     flushFile: before((name) => io.flushFile(name)),
     flushDirectory: before((name) => io.flushDirectory(name)),
+    // The flushes asked for together: a point before each batch, and one after it, where every file
+    // of the batch is flushed and none is recorded yet.
+    flushFiles: async (names) => {
+      point();
+      await io.flushFiles?.(names);
+      point();
+    },
+    renameOnly: before((from, to) => io.renameOnly?.(from, to)),
+    flushNames: async (names) => {
+      point();
+      await io.flushNames?.(names);
+      point();
+    },
   };
 }
 
@@ -128,15 +141,42 @@ function chooseChanges(): readonly FileChange[] {
   return file === null ? [] : [{ before: file, to: file.path, hash, size: bytes.length }];
 }
 
-function commitOnce(): void {
+/** Commits once. A flushed commit is said at once. A grouped one answers its line for after the flush. */
+function commitOnce(durability: "flushed" | "grouped" = "flushed"): string | null {
   const changes = chooseChanges();
-  if (changes.length === 0) return;
+  if (changes.length === 0) return null;
   const id = sha256(text(`${seedText}-${headOf(store)}-${random.below(2 ** 30)}`)).slice(0, 16);
   const operationId = operationIdFromBytes(id);
   const transaction = transactionFor(store, changes, operationId);
-  const result = store.commit(transaction);
+  const result = store.commit(transaction, durability);
   if (typeof result !== "object") throw new Error(`refused: ${result}`);
-  say(`commit ${transaction.entry?.seq} ${operationId}`);
+  const line = `commit ${transaction.entry?.seq} ${operationId}`;
+  if (durability === "flushed") say(line);
+  return durability === "flushed" ? null : line;
+}
+
+/**
+ * Several commits in a group, as a large push makes them: each is in force at once and none is
+ * promised before the one flush. A change of the plain files in between flushes them first.
+ */
+function commitGroup(): void {
+  const kept: string[] = [];
+  const sayKept = (): void => {
+    for (const line of kept.splice(0)) say(line);
+  };
+  for (let left = 2 + random.below(12); left > 0; left--) {
+    const line = commitOnce("grouped");
+    if (line !== null) kept.push(line);
+    if (!store.unflushed) throw new Error("a grouped commit left nothing to flush");
+    if (random.below(8) === 0) {
+      applySome();
+      if (store.unflushed) throw new Error("a plain file was written before the flush");
+      sayKept();
+    }
+  }
+  store.flush();
+  if (store.unflushed) throw new Error("the flush left something to flush");
+  sayKept();
 }
 
 function applySome(): void {
@@ -169,9 +209,28 @@ function uploadSome(): void {
   }
 }
 
+/** Contents a device sent inside a push: kept together, and promised once the call has returned. */
+async function inlineSome(): Promise<void> {
+  const contents = Array.from({ length: 2 + random.below(8) }, () => {
+    const bytes = text(`inline ${random.below(40)} `.repeat(1 + random.below(30)));
+    const hash: ContentHash = `sha256:${Buffer.from(sha256(bytes)).toString("hex")}` as ContentHash;
+    return { hash, size: toByteSize(bytes.length), bytes };
+  });
+  const [head, ...ahead] = contents as [(typeof contents)[number], ...typeof contents];
+  await store.storeContent({
+    vault: VAULT,
+    hash: head.hash,
+    size: head.size,
+    source: { kind: "bytes", bytes: head.bytes, from: { device: DEVICE, epoch: EPOCH }, ahead },
+  });
+  for (const { hash } of contents) say(`blob ${hash}`);
+}
+
 for (;;) {
-  const choice = random.below(10);
-  if (choice < 5) commitOnce();
+  const choice = random.below(11);
+  if (choice < 3) commitOnce();
+  else if (choice < 5) commitGroup();
   else if (choice < 9) applySome();
-  else uploadSome();
+  else if (choice < 10) uploadSome();
+  else await inlineSome();
 }

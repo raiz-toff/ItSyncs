@@ -16,7 +16,7 @@ export class Users {
   readonly devices: readonly HeadlessDevice[];
   /** Texts a user saved, and no user has replaced or deleted since. */
   readonly alive = new Set<string>();
-  readonly counts = { save: 0, edit: 0, rename: 0, delete: 0, both: 0, large: 0 };
+  readonly counts = { save: 0, edit: 0, rename: 0, delete: 0, both: 0, large: 0, burst: 0 };
   readonly #random: (below: number) => number;
   #made = 0;
 
@@ -32,6 +32,14 @@ export class Users {
     const text = `${at} ${this.#made++} ${"lorem ipsum ".repeat(size)}`;
     device.save(path, text);
     this.alive.add(text);
+  }
+
+  /** One user saves many new notes at once, as a folder copied into the vault. */
+  burst(count: number): void {
+    const at = this.#random(2);
+    const folder = `burst${this.#random(3)}/`;
+    this.counts.burst += count;
+    for (let index = 0; index < count; index++) this.#save(at, `${folder}n${this.#random(400)}.md`);
   }
 
   act(): void {

@@ -4,6 +4,11 @@ The product has a new name: **ItSyncs**. Your notes, their history and your devi
 are. This page is for you if you used it before, under the name Obsidockd. Read it once before you
 update. A new install needs none of it.
 
+Until now you built the server from the source. From this version on, `compose.yaml` downloads the
+published server instead, so the steps below build nothing. To keep building from the source, add
+`-f compose.yaml -f compose.build.yaml` to every `docker compose` command below, and use
+`itsyncs:local` in place of `ghcr.io/raiz-toff/itsyncs` in step 7.
+
 What changes for you, in short:
 
 | Where | Before | Now | What you do |
@@ -58,10 +63,10 @@ Do these steps in the folder of the source, the one with `compose.yaml` in it.
    `compose-before-itsyncs.yaml`. If you changed anything else there (the port, a folder of your
    own), change it here too.
 
-6. **Build the new server, without starting it:**
+6. **Get the new server, without starting it:**
 
    ```sh
-   docker compose up --no-start --build
+   docker compose up --no-start
    ```
 
    This also makes the new, empty volume.
@@ -70,7 +75,7 @@ Do these steps in the folder of the source, the one with `compose.yaml` in it.
    holds anything already:
 
    ```sh
-   docker run --rm -v obsidockd_obsidockd-data:/from:ro -v itsyncs_itsyncs-data:/data --entrypoint sh itsyncs:local -c 'if [ -n "$(ls -A /data)" ]; then echo "The new volume is not empty. Nothing was copied."; exit 1; fi; cp -a /from/. /data/ && echo "Copied."'
+   docker run --rm -v obsidockd_obsidockd-data:/from:ro -v itsyncs_itsyncs-data:/data --entrypoint sh ghcr.io/raiz-toff/itsyncs -c 'if [ -n "$(ls -A /data)" ]; then echo "The new volume is not empty. Nothing was copied."; exit 1; fi; cp -a /from/. /data/ && echo "Copied."'
    ```
 
    It says `Copied.` when it is done.
@@ -98,7 +103,7 @@ rm compose-before-itsyncs.yaml version-before-itsyncs.txt
 
 If your `compose.yaml` had `/your/folder:/data` in place of `obsidockd-data:/data`, there is no
 volume to copy. Do steps 1 to 5, write `/your/folder:/data` in place of `itsyncs-data:/data` in the
-new `compose.yaml`, and start with `docker compose up -d --build`.
+new `compose.yaml`, and start with `docker compose up -d`.
 
 ### Without a copy
 
@@ -112,7 +117,7 @@ volumes:
     external: true
 ```
 
-and start with `docker compose up -d --build`. Keep these lines in `compose.yaml` for as long as you
+and start with `docker compose up -d`. Keep these lines in `compose.yaml` for as long as you
 use that volume.
 
 ### If you started the new server before the copy

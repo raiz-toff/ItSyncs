@@ -38,6 +38,8 @@ import type {
   ConflictFacts,
   FirstStartFacts,
   PasskeysFacts,
+  ResetCommandFacts,
+  UpdateFacts,
 } from "#src/data/facts.js";
 import { HISTORY_KINDS } from "./history-kinds.js";
 
@@ -182,6 +184,20 @@ export const SOME_PASSKEYS: PasskeysFacts = {
   ],
 };
 
+/** The check for a newer version, as a server in Docker that found none a few hours ago. */
+export const UPDATE_FINE: UpdateFacts = {
+  current: "0.1.0",
+  check: "on",
+  checkedAt: ago(5 * HOUR),
+  result: "current",
+  latest: null,
+  dismissed: false,
+  runsIn: "docker",
+  start: null,
+  withData: false,
+};
+const UPDATE_NEWER: UpdateFacts = { ...UPDATE_FINE, result: "newer", latest: "0.2.0" };
+
 export function admin(server: ServerFacts, over: Partial<AdminFacts> = {}): AdminFacts {
   return {
     server,
@@ -200,6 +216,7 @@ export function admin(server: ServerFacts, over: Partial<AdminFacts> = {}): Admi
       deletesInOneGo: null,
       deletesInOneDay: 20,
       defaultSet: null,
+      update: UPDATE_FINE,
     },
     account: { codesLeft: 10, codesTotal: 10, codesSaved: true, authenticator: APP_OFF },
     ...over,
@@ -338,8 +355,41 @@ const first = (over: Partial<FirstStartFacts> = {}): FirstStartFacts => ({
   command: "docker exec itsyncs setup-code",
   secure: false,
   address: "https://home.example.net",
+  runsIn: "docker",
+  withData: false,
   ...over,
 });
+
+/** The command for a lost password, as each way to run the server names it. */
+const RESET: Readonly<Record<"docker" | "try" | "direct", ResetCommandFacts>> = {
+  docker: { command: "docker exec itsyncs reset-code", runsIn: "docker", withData: false },
+  try: {
+    command: "node dist/try/server.mjs reset-code --port 8081",
+    runsIn: "try",
+    withData: true,
+  },
+  direct: { command: "itsyncs reset-code", runsIn: "direct", withData: false },
+};
+
+/** The command that makes a backup, as each way to run the server names it. */
+const BACKUP_COMMAND: Readonly<Record<"docker" | "try" | "direct", ResetCommandFacts>> = {
+  docker: { command: "docker exec itsyncs itsyncs backup", runsIn: "docker", withData: false },
+  try: { command: "node dist/try/server.mjs backup --port 8081", runsIn: "try", withData: true },
+  direct: { command: "itsyncs backup", runsIn: "direct", withData: false },
+};
+
+/** A scene whose server found a newer version, or stands some other way with its check. */
+const updated = (name: string, update: Partial<UpdateFacts>): SceneFacts => {
+  const facts = admin(healthy(), { conflicts: [] });
+  return ready(name, {
+    ...facts,
+    settings: {
+      ...facts.settings,
+      update: { ...UPDATE_NEWER, ...update },
+      backup: BACKUP_COMMAND[update.runsIn ?? "docker"],
+    },
+  });
+};
 
 const conflicts: readonly ConflictFacts[] = [
   fakeConflict(),
@@ -417,7 +467,8 @@ export const MAIN_SCENES: readonly SceneFacts[] = [
   bare("first start, secure", { phase: "first-start", firstStart: first({ secure: true }) }),
   bare("loading", { phase: "loading" }),
   bare("failed", { phase: "failed", offline: true }),
-  bare("signed out", { phase: "signed-out" }),
+  bare("signed out", { phase: "signed-out", reset: RESET.docker }),
+  updated("update available", {}),
   ready(
     "save codes",
     admin(healthy(), {
@@ -511,6 +562,50 @@ export const MAIN_SCENES: readonly SceneFacts[] = [
 /** Every other state, from the scenes of `ui-admin`. */
 export const ALL_SCENES: readonly SceneFacts[] = [
   ...MAIN_SCENES,
+  updated("update, hidden", { dismissed: true }),
+  updated("update, GitHub not reached", { result: "not-reached" }),
+  updated("update, nobody reached", { result: "not-reached", latest: null }),
+  updated("update, not checked yet", { result: null, latest: null, checkedAt: null }),
+  updated("update check off", { check: "off", result: null, latest: null, checkedAt: null }),
+  updated("update check off by setting", {
+    check: "off-by-setting",
+    result: null,
+    latest: null,
+    checkedAt: null,
+  }),
+  updated("update, in a try", {
+    runsIn: "try",
+    start: "node dist/try/server.mjs start --port 8081",
+    withData: true,
+  }),
+  updated("update, started directly", { runsIn: "direct" }),
+  // The server was updated, and the devices have the plugin of before.
+  (() => {
+    const facts = admin(needs(), { conflicts });
+    return ready("plugins older than the server", {
+      ...facts,
+      settings: {
+        ...facts.settings,
+        version: "0.2.0",
+        update: { ...UPDATE_FINE, current: "0.2.0" },
+      },
+    });
+  })(),
+  bare("signed out, in a try", { phase: "signed-out", reset: RESET.try }),
+  bare("signed out, started directly", { phase: "signed-out", reset: RESET.direct }),
+  bare("signed out, older server", { phase: "signed-out" }),
+  bare("first start, in a try", {
+    phase: "first-start",
+    firstStart: first({
+      command: "node dist/try/server.mjs setup-code",
+      runsIn: "try",
+      secure: true,
+    }),
+  }),
+  bare("first start, started directly", {
+    phase: "first-start",
+    firstStart: first({ command: "itsyncs setup-code", runsIn: "direct", secure: true }),
+  }),
   ready("disk low", admin(withDisk(healthy(), disk(19)), { disk: disk(19) })),
   ready("disk full", admin(withDisk(healthy(), disk(9.4)), { disk: disk(9.4) })),
   {

@@ -23,6 +23,7 @@
 import {
   type ColdStartBeginRequest,
   type ConfirmHeldRequest,
+  type ContentHash,
   type CryptoPort,
   canonicalRequest,
   type DecodedRequest,
@@ -40,8 +41,11 @@ import {
   type Seq,
   type SequencedRequest,
   sha256,
+  sha256ContentHash,
+  toByteSize,
   type VaultId,
 } from "@obsidockd/protocol";
+import { base64Decode } from "./base64.js";
 import {
   type Accepted as AcceptedVerdict,
   type AuthView,
@@ -62,6 +66,7 @@ import {
   startManifest,
   startOffers,
 } from "./cold-start.js";
+import { inlineContentOf } from "./config.js";
 import { flagsAfterAcceptance } from "./device-state.js";
 import type { ConnectionId, PlannedServerEffect } from "./effects.js";
 import {
@@ -91,11 +96,13 @@ import {
 } from "./pipeline.js";
 import type {
   CommitTransaction,
+  ContentBytes,
   DeviceRecord,
   OwnerAlert,
   RequestFacts,
   RequestFactsQuery,
   ServerMeta,
+  StoreContent,
   Vault,
 } from "./ports/index.js";
 import { advancePull, type PullJob, startPull } from "./pull.js";
@@ -297,6 +304,61 @@ function rejectionCommit(
   };
 }
 
+/**
+ * The contents of a push that are kept before its operations are decided, each as one
+ * `store-content`. A content is kept only when the server takes content inside a push, an operation
+ * of this push names its hash with a size inside the limit, its bytes have that size and that hash
+ * (checked here, as the machine checks an uploaded chunk, and again by the store), and the push's
+ * contents so far stay inside the limit of one push. Any other content is left unread: its
+ * operation is then decided as if nothing had been sent, which answers `content-missing`, and the
+ * device uploads it as before.
+ */
+export function inlineCommands(
+  request: PushRequest,
+  vault: VaultId,
+  from: { readonly device: DeviceId; readonly epoch: EpochId },
+  ctx: StepContext,
+): StoreContent[] {
+  const limits = inlineContentOf(ctx.config);
+  const contents = request.contents;
+  if (limits === null || contents === undefined || contents.length === 0) return [];
+  const named = new Map<ContentHash, number>();
+  const name = (ref: { readonly hash: ContentHash; readonly size: number }): void => {
+    if (ref.size <= limits.maxContentBytes && !named.has(ref.hash)) named.set(ref.hash, ref.size);
+  };
+  for (const operation of request.operations) {
+    if (operation.kind === "create" || operation.kind === "edit") name(operation.content);
+    else if (operation.kind === "conflict-copy") name(operation.content);
+    else if (operation.kind === "merge") {
+      name(operation.merged);
+      name(operation.deviceVersion);
+    }
+  }
+  const kept: ContentBytes[] = [];
+  let total = 0;
+  for (const { hash, bytes: text } of contents) {
+    const size = named.get(hash);
+    if (size === undefined) continue;
+    // Each content once, however often the push carries it.
+    named.delete(hash);
+    if (total + size > limits.maxRequestBytes) continue;
+    const bytes = base64Decode(text);
+    if (bytes === null || bytes.length !== size || sha256ContentHash(bytes) !== hash) continue;
+    total += size;
+    kept.push({ hash, size: toByteSize(size), bytes });
+  }
+  return kept.map(({ hash, size, bytes }, index) => ({
+    vault,
+    hash,
+    size,
+    // The first effect tells the store what the others bring, so it may keep them all at once.
+    source:
+      index === 0 && kept.length > 1
+        ? { kind: "bytes", bytes, from, ahead: kept.slice(1) }
+        : { kind: "bytes", bytes, from },
+  }));
+}
+
 // The sequenced job.
 
 type Stage =
@@ -306,6 +368,17 @@ type Stage =
       readonly stage: "accepting";
       readonly auth: AuthView;
       readonly accepted: Accepted;
+    }
+  /**
+   * The contents a push carries are kept, one `store-content` at a time, before any of its
+   * operations is decided: so each decision finds its content held, as after an upload.
+   */
+  | {
+      readonly stage: "storing";
+      readonly session: Session;
+      readonly operations: PushRequest["operations"];
+      readonly commands: readonly StoreContent[];
+      readonly index: number;
     }
   | { readonly stage: "pushing"; readonly push: PushJob }
   | { readonly stage: "pulling"; readonly pull: PullJob }
@@ -418,6 +491,19 @@ export function advanceSequenced(
     case "accepting":
       if (effect !== "commit") return { job, plan: [] };
       return afterAcceptance(job, state.auth, state.accepted, value, ctx);
+    case "storing": {
+      if (effect !== "store-content") return { job, plan: [] };
+      const index = state.index + 1;
+      const command = state.commands[index];
+      if (command !== undefined) {
+        return {
+          job: { ...job, state: { ...state, index } },
+          plan: [{ kind: "store-content", command }],
+        };
+      }
+      const next = startPush(state.session, state.operations, ctx);
+      return wrap(job, next, (push) => ({ stage: "pushing", push }));
+    }
     case "pushing": {
       const next = advancePush(state.push, effect, value, ctx);
       return wrap(job, next, (push) => ({ stage: "pushing", push }));
@@ -593,6 +679,20 @@ function afterAcceptance(
         vault: accepted.vault,
         device: accepted.device,
       };
+      if (request.kind === "push") {
+        // Content inside the push is kept first, after the push passed every check (Table R).
+        const { operations } = request as PushRequest;
+        const from = { device: deviceId, epoch };
+        const commands = inlineCommands(request as PushRequest, vaultId, from, ctx);
+        const [first] = commands;
+        if (first !== undefined) {
+          return {
+            job: { ...job, state: { stage: "storing", session, operations, commands, index: 0 } },
+            plan: [{ kind: "store-content", command: first }],
+            touched,
+          };
+        }
+      }
       // Offers take the push's steps and are answered with one `OfferResponse` (FR-069).
       const next =
         request.kind === "offer"

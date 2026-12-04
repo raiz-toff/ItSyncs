@@ -23,6 +23,7 @@ import { KeyValues, PageHead, Panel, Section } from "../components/parts.js";
 import { SetPicker } from "../components/set-picker.js";
 import { Button } from "../components/ui/button.js";
 import { Segments, Slider, SwitchRow } from "../components/ui/choice.js";
+import { UpdateSettings } from "../components/update.js";
 import { APPEARANCE, DONE, NOT_KNOWN, SERVER_SETTINGS, STORAGE } from "../words.js";
 import { SignInSettings } from "./sign-in-settings.js";
 
@@ -212,6 +213,7 @@ export function Settings(): ReactNode {
             </Panel>
             <p className="measure pt-2 text-sm text-muted-foreground">{SERVER_SETTINGS.where}</p>
           </Section>
+          <UpdateSettings />
           <Section title="About">
             <Panel className="grid gap-2 p-4">
               <p>ItSyncs is free software under the AGPL-3.0 licence.</p>

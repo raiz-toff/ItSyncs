@@ -27,8 +27,10 @@ if [ "$code" -ne 0 ] && [ "$code" -ne 3 ]; then exit "$code"; fi
 docker cp "itsyncs:/data/backups/$name" "$folder/$name.part"
 docker exec itsyncs rm "/data/backups/$name"
 
-# 3. Read the whole copy again. Only a backup that is whole gets its final name.
-docker run --rm --user "$(id -u):$(id -g)" --volume "$folder:/backups:ro" itsyncs:local \
+# 3. Read the whole copy again, with the image the server itself runs. Only a backup that is whole
+# gets its final name.
+image=$(docker inspect --format '{{.Config.Image}}' itsyncs)
+docker run --rm --user "$(id -u):$(id -g)" --volume "$folder:/backups:ro" "$image" \
   itsyncs verify --from "/backups/$name.part"
 mv "$folder/$name.part" "$folder/$name"
 

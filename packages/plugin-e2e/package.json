@@ -12,11 +12,11 @@
     "#src/*": "./dist/src/*"
   },
   "dependencies": {
-    "@obsidockd/plugin": "0.1.0",
+    "@obsidockd/plugin": "0.2.0",
     "@obsidockd/plugin-host": "0.0.0",
     "@obsidockd/plugin-store": "0.0.0",
     "@obsidockd/protocol": "0.0.0",
-    "@obsidockd/server-app": "0.1.0",
+    "@obsidockd/server-app": "0.2.0",
     "@obsidockd/server-store": "0.0.0",
     "@obsidockd/sync-rules": "0.0.0"
   }

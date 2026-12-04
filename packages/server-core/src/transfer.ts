@@ -51,7 +51,7 @@ import {
 import { base64Decode, base64Encode } from "./base64.js";
 import { answerCapabilities } from "./capabilities.js";
 import { type AuthView, evaluateChecks, type Rejected } from "./checks/table-r.js";
-import { chunkSizeOf } from "./config.js";
+import { chunkSizeOf, downloadManyOf } from "./config.js";
 import type { PlannedServerEffect } from "./effects.js";
 import type { Audience } from "./journal/positions.js";
 import {
@@ -120,6 +120,17 @@ type Stage =
       readonly hash: ContentHash;
       readonly totalSize: number;
       readonly current: { readonly file: File; readonly revision: Revision } | null;
+      /** Further contents the answer will carry, each whole (`DownloadRequest.more`). */
+      readonly more?: readonly { readonly hash: ContentHash; readonly size: number }[];
+    }
+  | {
+      /** The named content is read. The further contents are read one `read-content` at a time. */
+      readonly stage: "download-more";
+      readonly answer: Extract<Stage, { stage: "download-bytes" }>;
+      readonly bytes: Uint8Array;
+      readonly more: readonly { readonly hash: ContentHash; readonly size: number }[];
+      readonly index: number;
+      readonly read: readonly { readonly hash: ContentHash; readonly bytes: string }[];
     }
   | { readonly stage: "answering" };
 
@@ -201,16 +212,46 @@ export function advanceTransfer(
       return afterSource(job, state.session, state.request, state.current, value, ctx);
     case "download-size":
       return afterSize(job, state, value, ctx);
-    case "download-bytes":
-      return answerDownload(
-        state.session,
-        state.request,
-        state.hash,
-        state.totalSize,
-        state.current,
-        value,
-        ctx,
-      );
+    case "download-bytes": {
+      const first = state.more?.[0];
+      if (first === undefined || !(value instanceof Uint8Array)) {
+        return answerDownload(
+          state.session,
+          state.request,
+          state.hash,
+          state.totalSize,
+          state.current,
+          value,
+          ctx,
+        );
+      }
+      const { more = [] } = state;
+      return {
+        job: {
+          ...job,
+          state: { stage: "download-more", answer: state, bytes: value, more, index: 0, read: [] },
+        },
+        plan: [wholeContent(state.session.audience.vault, first)],
+      };
+    }
+    case "download-more": {
+      const asked = state.more[state.index];
+      // Bytes of another length are not that content: it is left out, and the device asks alone.
+      const whole =
+        asked !== undefined && value instanceof Uint8Array && value.length === asked.size;
+      const read = whole
+        ? [...state.read, { hash: asked.hash, bytes: base64Encode(value) }]
+        : state.read;
+      const next = state.more[state.index + 1];
+      if (next !== undefined) {
+        return {
+          job: { ...job, state: { ...state, index: state.index + 1, read } },
+          plan: [wholeContent(state.answer.session.audience.vault, next)],
+        };
+      }
+      const { session, request, hash, totalSize, current } = state.answer;
+      return answerDownload(session, request, hash, totalSize, current, state.bytes, ctx, read);
+    }
     case "answering":
       return finished([]);
     default:
@@ -399,6 +440,64 @@ function read(vault: VaultId, overrides: Partial<OpFactsQuery>): PlannedServerEf
   return { kind: "read-op-facts", query: query(vault, overrides) };
 }
 
+/** One `read-content` for a whole content. */
+function wholeContent(
+  vault: VaultId,
+  content: { readonly hash: ContentHash; readonly size: number },
+): PlannedServerEffect {
+  return {
+    kind: "read-content",
+    range: {
+      vault,
+      hash: content.hash,
+      offset: toByteSize(0),
+      length: toByteSize(content.size),
+    },
+  };
+}
+
+/**
+ * The further contents a download asks for (`DownloadRequest.more`), as far as this server answers
+ * many at once: well-formed hashes, each once, other than the one the request names, and no more
+ * than the limit. Empty on a server that answers one content at a time.
+ */
+function moreAsked(request: DownloadRequest, named: ContentHash, ctx: StepContext): ContentHash[] {
+  const limits = downloadManyOf(ctx.config);
+  const { more } = request;
+  if (limits === null || !Array.isArray(more)) return [];
+  const out: ContentHash[] = [];
+  for (const hash of more) {
+    if (out.length >= limits.maxContents) break;
+    if (!isContentHash(hash) || hash === named || out.includes(hash)) continue;
+    out.push(hash);
+  }
+  return out;
+}
+
+/**
+ * Of the further contents asked for, those the vault holds and the answer has room for: each whole,
+ * no larger than one slice of a download, and all of them inside the limit of bytes.
+ */
+function moreHeld(
+  request: DownloadRequest,
+  named: ContentHash,
+  facts: OpFacts,
+  ctx: StepContext,
+): { hash: ContentHash; size: number }[] {
+  const limits = downloadManyOf(ctx.config);
+  if (limits === null) return [];
+  const out: { hash: ContentHash; size: number }[] = [];
+  let total = 0;
+  for (const hash of moreAsked(request, named, ctx)) {
+    const held = facts.heldSizes?.find((entry) => entry.hash === hash);
+    if (held === undefined || held.size > chunkSizeOf(ctx.config)) continue;
+    if (total + held.size > limits.maxBytes) continue;
+    total += held.size;
+    out.push({ hash, size: held.size });
+  }
+  return out;
+}
+
 function startDownload(
   job: TransferJob,
   session: Session,
@@ -414,7 +513,7 @@ function startDownload(
         ...job,
         state: { stage: "download-size", session, request, hash: source.hash, current: null },
       },
-      plan: [read(vault, { hashes: [source.hash] })],
+      plan: [read(vault, { hashes: [source.hash, ...moreAsked(request, source.hash, ctx)] })],
     };
   }
   if ("file" in source) {
@@ -471,7 +570,11 @@ function afterSource(
         current: currentOf,
       },
     },
-    plan: [read(vault, { hashes: [revision.contentHash] })],
+    plan: [
+      read(vault, {
+        hashes: [revision.contentHash, ...moreAsked(request, revision.contentHash, ctx)],
+      }),
+    ],
   };
 }
 
@@ -523,6 +626,7 @@ function afterSize(
         hash: state.hash,
         totalSize,
         current: state.current,
+        more: moreHeld(state.request, state.hash, facts, ctx),
       },
     },
     plan: [
@@ -559,6 +663,7 @@ function answerDownload(
   current: { readonly file: File; readonly revision: Revision } | null,
   value: unknown,
   ctx: StepContext,
+  more: readonly { readonly hash: ContentHash; readonly bytes: string }[] = [],
 ): TransferAdvance {
   const bytes = value instanceof Uint8Array ? value : new Uint8Array(0);
   const response: DownloadResponse = {
@@ -577,6 +682,7 @@ function answerDownload(
             state: current.file.state,
           },
         }),
+    ...(more.length === 0 ? {} : { more: [...more] }),
   };
   return finished([sendEffect(session.to.connection, response)]);
 }

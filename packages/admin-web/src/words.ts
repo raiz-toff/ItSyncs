@@ -722,6 +722,7 @@ export const FORGOT = {
   server: {
     title: "Use a code from the server",
     lead: "For when the password and the recovery codes are both lost. Run this command on the machine the server runs on. It prints a code that works once, for 15 minutes.",
+    /** For a server that does not say how it was started. A current server names its own command. */
     command: "docker exec itsyncs reset-code",
     other: "Without Docker, run itsyncs reset-code where the server runs.",
     label: "Code from the server",
@@ -756,22 +757,51 @@ export const BACKUP = {
   none: "No backup has been made from this page.",
   noneTodo: "Make one before you rely on this server for your only copy.",
   byHand:
-    "The admin page can't make a backup on this server. You make one on the machine the server runs on.",
+    "The admin page can't make a backup on this server. You make one with a command, on the machine the server runs on.",
   byHandWhy:
-    "A backup is a copy of the whole data folder, taken while the server is stopped. Devices notice only a short pause.",
+    "The server keeps running while the backup is made, and no device is interrupted. You do not stop the server.",
   why: "A backup takes the history, the content and the vault folders together. A copy of the vault folders alone has no history.",
   steps: [
-    "Stop the server.",
-    "Copy the whole data folder to another place, into a new folder each time.",
-    "Start the server again.",
-    "Keep the copy on another computer. It holds your notes and the server's secret, so keep it private.",
+    "Run the backup command on the machine the server runs on. It is under Details for support.",
+    "The command says where it wrote the backup. The backup is one file.",
+    "Copy that file to another computer. It holds your notes and the server's secret, so keep it private.",
+    "Make a backup every night. The backup guide has a script for that, which also checks each backup.",
   ],
-  /** The commands of the guide's Docker setup. Shown only under "Details for support". */
-  details: [
-    "docker stop itsyncs",
-    "docker cp -a itsyncs:/data ./itsyncs-backup",
-    "docker start itsyncs",
-  ],
+  /**
+   * The command of the server's own backup, as it fits how the server runs, and where its file is.
+   * Shown only under "Details for support". A server that names no command is taken as one in Docker.
+   */
+  details: (
+    said: {
+      readonly command: string;
+      readonly runsIn: "docker" | "try" | "direct";
+      readonly withData: boolean;
+    } | null,
+  ): readonly string[] => {
+    const { command, runsIn, withData } = said ?? {
+      command: "docker exec itsyncs itsyncs backup",
+      runsIn: "docker" as const,
+      withData: false,
+    };
+    if (runsIn === "docker") {
+      return [
+        command,
+        COMMAND_HELP.docker,
+        "The backup is written inside the container, below /data/backups, and the command names the file. Copy it out with: docker cp itsyncs:/data/backups/<name of the file> .",
+        "The guide docs/BACKUP-AND-UPDATES.md, part 1, has a script that does both and checks the backup: sh nightly-backup.sh ~/itsyncs-backups",
+      ];
+    }
+    return [
+      command,
+      runsIn === "direct"
+        ? COMMAND_HELP.direct
+        : withData
+          ? COMMAND_HELP.tryData
+          : COMMAND_HELP.try,
+      "The backup is written into the folder backups of the data folder, and the command names the file. For another place, add --to and a folder.",
+      "The guide: docs/BACKUP-AND-UPDATES.md, part 8.",
+    ];
+  },
   working: "Making a backup…",
 } as const;
 
@@ -820,6 +850,154 @@ export const SERVER_SETTINGS = {
   where: "These are set on the server, not on the admin page.",
   notSet: "Not set",
   https: { yes: "Yes", local: "No. This page was opened on the server itself." },
+} as const;
+
+/** One line under a command, for the way the server was started. */
+export const COMMAND_HELP = {
+  docker: "If your container has another name than itsyncs, use that name.",
+  try: "Run it in the folder of ItSyncs, in a second window.",
+  tryData:
+    "Run it in the folder of ItSyncs, in a second window. You started the server with --data, so add the same --data here.",
+  direct:
+    "Here itsyncs is the server's own command: node packages/server-app/dist/src/cli.js, with the same settings as the server.",
+} as const;
+
+export interface UpdateStep {
+  readonly text: string;
+  /** Each is one line to run, with a button that copies it. */
+  readonly commands: readonly string[];
+}
+
+const PLUGIN_STEP: UpdateStep = {
+  text: 'Then update the plugin on each device, the way you installed it. With BRAT, run its command "Check for updates to all beta plugins and UPDATE". The Devices page shows the plugin version of each device.',
+  commands: [],
+};
+
+/** A newer version of ItSyncs: the notice, the Settings, and the steps of an update (spec 011). */
+export const UPDATES = {
+  title: "New versions",
+  available: (latest: string, current: string): string =>
+    `ItSyncs ${latest} is available. You have ${current}.`,
+  upToDate: (current: string): string => `ItSyncs is up to date. You have ${current}.`,
+  have: (current: string): string => `You have ItSyncs ${current}.`,
+  off: "Update check is off.",
+  notYet: "Not checked yet.",
+  lastChecked: "Last checked:",
+  notReached: "Could not reach GitHub.",
+  notReachedHelp: "This is normal for a server without internet access. Sync is not affected.",
+  whatIsNew: "What is new",
+  newTab: "opens GitHub in a new tab",
+  how: "How to update",
+  hide: "Hide this notice until the next version",
+  hidden: "Hidden until the next version. Settings still shows it.",
+  checkNow: "Check now",
+  checking: "Asking GitHub…",
+  tooSoon: "It was checked a moment ago. Try again in a minute.",
+  noAnswer: "The server gave no answer. Nothing was changed. Try again.",
+  switch: "Check for new versions",
+  switchHelp: "Once a day, the server asks GitHub for the newest version number.",
+  turnedOn: "Update check is on.",
+  turnedOff: "Update check is off. The server asks GitHub nothing.",
+  offBySetting:
+    "It was turned off where the server is started, so this page can't turn it on. The server asks GitHub nothing.",
+  /** The setting, by its name. Shown only under "Details for support". */
+  details: [
+    "The setting ITSYNCS_UPDATE_CHECK=no is given where the server is started. Remove it, or set it to yes, and start the server again.",
+  ],
+  about:
+    "To check, the server asks GitHub for the newest release of ItSyncs: once a day at most, and when you press Check now. It sends nothing about this server, your devices or your notes. Like every request on the internet, it shows GitHub the internet address of the server. The server asks no other site, and it sends no usage data. ItSyncs does not update by itself: it only tells you.",
+  firstStart:
+    "Once a day this server asks GitHub whether a newer ItSyncs exists. It sends nothing about you or your notes. You can turn this off under Settings.",
+  /** After the plugin's version of a device that is older than the server. */
+  olderPlugin: (server: string): string => `older than this server (${server})`,
+  olderPluginHelp: (server: string): string =>
+    `This device has an older plugin than this server, which has ${server}. Update the plugin on it.`,
+  steps: {
+    lead: "ItSyncs does not update by itself. Do these steps on the computer the server runs on.",
+    // With Docker there are two ways, and the page cannot see which one a server uses: it shows
+    // both, the usual one first. docs/BACKUP-AND-UPDATES.md says the same with the same words.
+    docker: [
+      {
+        text: "Make a backup first.",
+        commands: ["mkdir -p ~/itsyncs-backups", "sh nightly-backup.sh ~/itsyncs-backups"],
+      },
+      {
+        text: "Get the new version and start it. Run both lines in the folder with your compose.yaml. If you wrote a version number into compose.yaml, write the new number there first.",
+        commands: ["docker compose pull", "docker compose up -d"],
+      },
+    ],
+    dockerSource: [
+      {
+        text: "Make a backup first.",
+        commands: ["mkdir -p ~/itsyncs-backups", "sh docs/nightly-backup.sh ~/itsyncs-backups"],
+      },
+      {
+        text: "Get the new source, build it and start it. Run both lines in the folder with the source.",
+        commands: [
+          "git pull",
+          "docker compose -f compose.yaml -f compose.build.yaml up -d --build",
+        ],
+      },
+    ],
+    dockerFor: {
+      image:
+        "With the published image. This is for you if you installed ItSyncs with the file compose.yaml alone, as the install guide says: Docker downloads the server.",
+      source:
+        "From the source. This is for you if you build the server yourself, with the file compose.build.yaml.",
+    },
+    plugin: PLUGIN_STEP.text,
+    try: [
+      { text: "Stop the server: press Ctrl+C in its window.", commands: [] },
+      {
+        text: "Get the new version and build it. Run these lines in the folder of ItSyncs.",
+        commands: ["git pull", "npm ci", "npm run try"],
+      },
+      { text: "Start the server again.", commands: ["node dist/try/server.mjs start"] },
+      {
+        text: "Then copy the three files of dist/plugin into each test vault again, as TRY-IT.md says.",
+        commands: [],
+      },
+    ],
+    direct: [
+      {
+        text: "Make a backup first. The guide below says how, in its part about a server without Docker.",
+        commands: [],
+      },
+      { text: "Stop the server.", commands: [] },
+      {
+        text: "Get the new version and build it. Run these lines in the folder with the source.",
+        commands: ["git pull", "npm ci", "npm run admin:build"],
+      },
+      { text: "Start the server again, the way you started it before.", commands: [] },
+      PLUGIN_STEP,
+    ],
+    after:
+      "Your notes, their history and your devices stay. Devices notice a short pause while the server starts again.",
+    guide: "The guide: backup and updates",
+    tryGuide: "The guide: Try it",
+    copy: "Copy this line",
+  } as {
+    readonly lead: string;
+    readonly docker: readonly UpdateStep[];
+    readonly dockerSource: readonly UpdateStep[];
+    readonly dockerFor: { readonly image: string; readonly source: string };
+    readonly plugin: string;
+    readonly try: readonly UpdateStep[];
+    readonly direct: readonly UpdateStep[];
+    readonly after: string;
+    readonly guide: string;
+    readonly tryGuide: string;
+    readonly copy: string;
+  },
+} as const;
+
+/** The fixed addresses at GitHub. A version is put in only after it was read as three numbers. */
+export const UPDATE_LINKS = {
+  release: (version: string): string =>
+    `https://github.com/raiz-toff/ItSyncs/releases/tag/${version}`,
+  guide:
+    "https://github.com/raiz-toff/ItSyncs/blob/main/docs/BACKUP-AND-UPDATES.md#5-updating-the-server",
+  tryGuide: "https://github.com/raiz-toff/ItSyncs/blob/main/TRY-IT.md",
 } as const;
 
 export const RECOVERY: readonly string[] = [

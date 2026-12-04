@@ -1,3 +1,0 @@
-notes.example.com {
-	reverse_proxy itsyncs:8080
-}

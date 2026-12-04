@@ -134,8 +134,18 @@ export type ServerCapabilitiesState =
   | { readonly kind: "asking" }
   /** The answer arrived and waits for the lane to be idle before it is acted on. */
   | { readonly kind: "answered"; readonly capabilities: CapabilitiesResponse }
-  /** The answer was acted on: the device sends at the version it chose. */
-  | { readonly kind: "known" };
+  /**
+   * The answer was acted on: the device sends at the version it chose. With `batching`, what the
+   * server said it can take in one request; absent for a server that said nothing.
+   */
+  | {
+      readonly kind: "known";
+      readonly inlineContent?: {
+        readonly maxContentBytes: number;
+        readonly maxRequestBytes: number;
+      };
+      readonly downloadMany?: { readonly maxContents: number; readonly maxBytes: number };
+    };
 
 /**
  * The reply timer (FR-145). Every `send` and every `transfer` carries the timeout, and the driver
@@ -416,6 +426,14 @@ export interface VolatileWork {
    * the same source continues from its offset (FR-101). Absent means none.
    */
   readonly partialDownload?: DownloadProgress;
+  /**
+   * Contents a download brought beside the one it named (`DownloadResponse.more`), not yet used. A
+   * later download of a revision with one of these hashes takes its bytes from here and asks the
+   * server nothing; the bytes are hashed and compared like downloaded ones before anything is
+   * staged. Volatile and bounded by the server's limit: a crash loses them and they are asked for
+   * again. Absent means none.
+   */
+  readonly moreContents?: readonly { readonly hash: ContentHash; readonly bytes: Uint8Array }[];
   /** Content `content-missing` named, waiting to be uploaded (FR-025). */
   readonly uploads: readonly ContentHash[];
   /** An upload stopped, so uploads wait for the retry timer. */

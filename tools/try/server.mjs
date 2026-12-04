@@ -121,6 +121,8 @@ const env = {
   ITSYNCS_LISTEN: `127.0.0.1:${port}`,
   ITSYNCS_VAULTS: VAULT,
   ITSYNCS_TEST_SERVER: "yes",
+  // The page then shows the commands of the try, such as `node dist/try/server.mjs reset-code`.
+  ITSYNCS_RUNS_IN: "try",
   ...(phone === null
     ? {}
     : { ITSYNCS_PUBLIC_URL: phone, ITSYNCS_TRUSTED_PROXIES: "127.0.0.1" }),

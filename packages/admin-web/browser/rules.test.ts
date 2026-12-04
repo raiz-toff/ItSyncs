@@ -35,7 +35,18 @@ const TABLET: Look = { width: 768, height: 1024, touch: true };
 const DESK: Look = { width: 1280, height: 900 };
 
 /** Scenes that are one screen, whatever the page. */
-const ONE_SCREEN = ["first start", "first start, secure", "signed out", "failed", "not offered"];
+const ONE_SCREEN = [
+  "first start",
+  "first start, secure",
+  "first start, in a try",
+  "first start, started directly",
+  "signed out",
+  "signed out, in a try",
+  "signed out, started directly",
+  "signed out, older server",
+  "failed",
+  "not offered",
+];
 
 const SET_IDS = [
   "petrol-ice",

@@ -3,7 +3,12 @@ import { readFileSync } from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { defaultVersionRegistry, type MergePolicy } from "@obsidockd/protocol";
-import type { DeleteGuardPort, ServerMachineConfig, ServerPhase } from "@obsidockd/server-core";
+import type {
+  DeleteGuardPort,
+  ServerInput,
+  ServerMachineConfig,
+  ServerPhase,
+} from "@obsidockd/server-core";
 import { renamedMessage } from "@obsidockd/server-store";
 import { AdminApi } from "./admin/api.js";
 import type { DataHook } from "./admin/owner-pages.js";
@@ -12,9 +17,18 @@ import { WebFiles } from "./admin/web-files.js";
 import type { AppConfig } from "./config.js";
 import { ControlServer } from "./control.js";
 import { adminDataOf } from "./data-safety.js";
-import { type DriverPorts, ServerDriver } from "./driver.js";
+import { type Delivered, type DriverPorts, ServerDriver } from "./driver.js";
+import { GroupCommit } from "./group-commit.js";
 import { ANSWER_TIMEOUT_MS, HttpEdge } from "./http/edge.js";
-import { addressKey, CONNECTIONS_PER_ADDRESS, InFlight } from "./http/limits.js";
+import {
+  addressKey,
+  CONNECTIONS_PER_ADDRESS,
+  DOWNLOAD_MANY_BYTES,
+  DOWNLOAD_MANY_CONTENTS,
+  INLINE_CONTENT_BYTES,
+  INLINE_REQUEST_BYTES,
+  InFlight,
+} from "./http/limits.js";
 import { isListed, plainAddress, withoutBase } from "./http/origin.js";
 import { refuse } from "./http/reply.js";
 import { LiveSockets, liveConnection } from "./live.js";
@@ -26,6 +40,7 @@ import { type ServerRules, serverRules } from "./rules.js";
 import { serverEnv } from "./runtime-ports.js";
 import { DailyDeleteGuard, OpaqueMerge, RecordedAlerts } from "./standins.js";
 import { openVaults, type Storage } from "./storage.js";
+import { UpdateCheck, type UpdateCheckOptions } from "./update-check.js";
 
 export const CHUNK_SIZE = 512 * 1024;
 export const RETENTION_INTERVAL_MS = 60 * 60 * 1000;
@@ -57,6 +72,8 @@ export interface AppOptions {
   readonly scryptCost?: ScryptCost;
   /** Backup and export for the admin page (spec 003, spec 007). */
   readonly adminData?: DataHook | null;
+  /** For tests of the update check: who is asked, when, and with which random spread. */
+  readonly updateCheck?: Pick<UpdateCheckOptions, "transport" | "timers" | "random">;
 }
 
 export class App {
@@ -65,6 +82,8 @@ export class App {
   readonly live: LiveSockets;
   readonly codes: PairingCodes;
   readonly admin: AdminApi | null;
+  /** Null: this server has no admin page, so nobody could be told about a newer version. */
+  readonly updates: UpdateCheck | null;
   readonly #options: AppOptions;
   readonly #waitsForAdmin: () => boolean;
   readonly #control: ControlServer;
@@ -112,6 +131,11 @@ export class App {
       cryptoPort: storage.crypto,
       liveUpdateConnection: liveConnection,
       chunkSize,
+      inlineContent: {
+        maxContentBytes: INLINE_CONTENT_BYTES,
+        maxRequestBytes: INLINE_REQUEST_BYTES,
+      },
+      downloadMany: { maxContents: DOWNLOAD_MANY_CONTENTS, maxBytes: DOWNLOAD_MANY_BYTES },
       retentionIntervalMs: RETENTION_INTERVAL_MS,
       deviceStateIntervalMs: DEVICE_STATE_INTERVAL_MS,
     };
@@ -133,14 +157,32 @@ export class App {
       merge: options.merge ?? new OpaqueMerge(),
       alerts,
     };
+    const deliver = (message: Delivered): void => {
+      if (message.to === "live-update") this.live.deliver(message.connection, message.hint);
+      else this.edge.deliver(message);
+    };
+    // Commits of a large push are flushed together, where the storage can (group-commit.ts).
+    const group =
+      storage.grouping === undefined
+        ? null
+        : new GroupCommit({
+            store: storage.grouping,
+            evidence: ports.evidence,
+            deliver,
+            wake: () => this.driver.wakeIdleWork(),
+            onGroup: (commits) => log.debug("commits-grouped", { count: commits }),
+          });
     this.driver = new ServerDriver({
       config: machine,
-      ports,
+      ports: group === null ? ports : group.ports(ports),
       env: serverEnv,
-      send: (message) => {
-        if (message.to === "live-update") this.live.deliver(message.connection, message.hint);
-        else this.edge.deliver(message);
-      },
+      send: group === null ? deliver : (message) => group.send(message),
+      ...(group === null
+        ? {}
+        : {
+            onLaneInput: (input: ServerInput) => group.laneInput(input),
+            idleWork: () => group.idleWork(),
+          }),
       onPhase: (phase) => this.#sayPhase(phase),
       onCrash: (cause, effect) => {
         log.error("crashed", { ...errorFields(cause), ...(effect === null ? {} : { effect }) });
@@ -165,6 +207,19 @@ export class App {
       waitsForAdmin,
       log,
     });
+    this.updates =
+      storage.admin === null || storage.overview === null
+        ? null
+        : new UpdateCheck({
+            current: versionOf(),
+            allowed: config.updateCheck,
+            url: config.updateCheckTestUrl,
+            records: storage.admin.records,
+            hasAdmin: () => this.admin?.hasAdmin() ?? false,
+            log,
+            nowMs,
+            ...options.updateCheck,
+          });
     this.admin =
       storage.admin === null || storage.overview === null
         ? null
@@ -183,6 +238,7 @@ export class App {
             onReset: (cause) => alerts.alert({ kind: "password-reset", cause }),
             onAuthenticator: (change) => alerts.alert(change),
             onPasskey: (change) => alerts.alert(change),
+            updates: this.updates,
             ...(options.scryptCost === undefined ? {} : { scryptCost: options.scryptCost }),
             // The page's backup and export are the data-safety functions of this server's storage.
             data:
@@ -405,6 +461,8 @@ export class App {
     const { port } = this.#http.address() as AddressInfo;
     log.info("listening", { port });
     this.admin?.saySetupCode();
+    // Only the time of the first check is set here. Nothing is asked before it.
+    this.updates?.start();
     if (this.#waitsForAdmin()) log.warn("sync-waits-for-first-start");
     else if (this.admin?.hasAdmin() === false) log.warn("runs-without-admin");
     return port;
@@ -419,6 +477,7 @@ export class App {
   async #stop(): Promise<void> {
     const { log, storage } = this.#options;
     log.info("stopping");
+    this.updates?.stop();
     this.edge.beginClose();
     const closed = new Promise<void>((resolve) => this.#http.close(() => resolve()));
     const control = this.#control.close();

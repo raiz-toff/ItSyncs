@@ -1,8 +1,13 @@
 /**
- * The server as a process that a test may kill. `node serve-child.js <points>`, with the settings of
- * the command in the environment. With `points` of 0 or more it kills itself at that disk write or
- * transaction, counted from before the storage opens. The delete guard lets every delete through, so
- * a long run is not stopped by it.
+ * The server as a process that a test may kill. `node serve-child.js <points> [<where>]`, with the
+ * settings of the command in the environment. With `points` of 0 or more it kills itself at that disk
+ * write or transaction, counted from before the storage opens. The delete guard lets every delete
+ * through, so a long run is not stopped by it.
+ *
+ * `where` counts only some moments instead: `group` the commits made in a group (so it dies between
+ * two commits of one push, before their flush), `flush` the flushes that end a group (it dies with
+ * a whole group written and not flushed), `plain` the plain files written after a group (it dies
+ * with the commits durable and plain files still to write).
  */
 import { NodeStoreIo, type StoreIo } from "@obsidockd/server-store";
 import { loadConfig } from "#src/config.js";
@@ -13,12 +18,17 @@ import { openDiskStorage } from "#src/storage.js";
 import { ROOMY } from "./roomy.js";
 
 let pointsLeft = Number(process.argv[2] ?? -1);
+const where = process.argv[3] ?? "any";
 
-function point(): void {
+function die(): void {
   if (pointsLeft < 0) return;
   if (pointsLeft-- > 0) return;
   process.kill(process.pid, "SIGKILL");
   for (;;);
+}
+
+function point(): void {
+  if (where === "any") die();
 }
 
 /** A point before each call that changes the disk. */
@@ -45,6 +55,19 @@ function pointed(io: StoreIo): StoreIo {
     remove: before((name) => io.remove(name)),
     flushFile: before((name) => io.flushFile(name)),
     flushDirectory: before((name) => io.flushDirectory(name)),
+    // The flushes asked for together: a point before each batch, and one after it, where every file
+    // of the batch is flushed and none is recorded yet.
+    flushFiles: async (names) => {
+      point();
+      await io.flushFiles?.(names);
+      point();
+    },
+    renameOnly: before((from, to) => io.renameOnly?.(from, to)),
+    flushNames: async (names) => {
+      point();
+      await io.flushNames?.(names);
+      point();
+    },
   };
 }
 
@@ -58,9 +81,39 @@ const storage = openDiskStorage({
   diskSpace: () => ROOMY,
 });
 const end = (code: number): void => process.exit(code);
+const { grouping } = storage;
+/** True while commits were made in a group and their flush has not come. */
+let inGroup = false;
+const counted: typeof storage =
+  grouping === undefined || where === "any"
+    ? storage
+    : {
+        ...storage,
+        grouping: {
+          commit: (transaction, durability) => {
+            if (durability === "grouped") {
+              if (where === "group" && inGroup) die();
+              inGroup = true;
+            }
+            return grouping.commit(transaction, durability);
+          },
+          get unflushed() {
+            return grouping.unflushed;
+          },
+          flush: () => {
+            if (where === "flush" && grouping.unflushed) die();
+            inGroup = false;
+            grouping.flush();
+          },
+          applyPlainFile: (step) => {
+            if (where === "plain") die();
+            return grouping.applyPlainFile(step);
+          },
+        },
+      };
 const app = new App({
   config,
-  storage,
+  storage: counted,
   log,
   onCrash: () => end(70),
   guard: new DailyDeleteGuard(Date.now, storage.records ?? undefined, Number.MAX_SAFE_INTEGER),

@@ -86,6 +86,8 @@ export interface RigOptions {
   readonly chunkSize?: number;
   /** The protocol versions the device supports (`DeviceConfig.protocolVersions`). */
   readonly protocolVersions?: readonly number[];
+  /** `DeviceConfig.batching`. */
+  readonly batching?: boolean;
 }
 
 export function syncState(overrides: Partial<DeviceSyncState> = {}): DeviceSyncState {
@@ -163,6 +165,7 @@ export class Rig {
       ...(options.protocolVersions === undefined
         ? {}
         : { protocolVersions: options.protocolVersions }),
+      ...(options.batching === undefined ? {} : { batching: options.batching }),
     };
     this.state = deviceMachine.start(this.config);
   }

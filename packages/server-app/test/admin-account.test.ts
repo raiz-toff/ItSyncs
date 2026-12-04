@@ -75,7 +75,9 @@ test("the first start: the code is in the log once, makes one admin, and is then
   const first = await browser.get("session");
   assert.deepEqual(first.body, {
     state: "first-start",
-    command: "docker exec itsyncs setup-code",
+    command: "itsyncs setup-code",
+    runsIn: "direct",
+    withData: false,
     secure: true,
     address: null,
   });

@@ -4,6 +4,10 @@
  * Forwarded headers are believed only from a proxy the owner marked as trusted. A request counts as
  * HTTPS only from such a proxy with `X-Forwarded-Proto: https`. A request from this machine itself
  * is also accepted, unless it was forwarded, because it crossed no network.
+ *
+ * Some proxies name the scheme of a WebSocket for the request that opens one: Traefik sends
+ * `X-Forwarded-Proto: wss` where others send `https`, and `ws` for `http`. On such a request, and on
+ * no other, `wss` from a trusted proxy counts as `https`. `ws` is plain HTTP, as it always was.
  */
 import type { IncomingHttpHeaders } from "node:http";
 import { type BlockList, isIP } from "node:net";
@@ -55,6 +59,29 @@ export function withoutBase(url: string, base: string): string {
   return base !== "/" && url.startsWith(base) ? url.slice(base.length - 1) : url;
 }
 
+/**
+ * Whether the request asks to become a WebSocket: `Connection: Upgrade` with `Upgrade: websocket`.
+ * These two lines are what makes the HTTP server hand a request to the live-update socket and not
+ * to a route, so no route ever sees a request this is true for.
+ */
+function opensWebSocket(headers: IncomingHttpHeaders): boolean {
+  const names = (value: string | string[] | undefined): string[] =>
+    headerText(value)
+      .split(",")
+      .map((part) => part.trim().toLowerCase());
+  return (
+    names(headers.connection).includes("upgrade") && names(headers.upgrade).includes("websocket")
+  );
+}
+
+/** The scheme a trusted proxy names: `https`, `http`, or whatever else it wrote, in lower case. */
+function forwardedScheme(headers: IncomingHttpHeaders): string {
+  const said = headerText(headers["x-forwarded-proto"]).trim().toLowerCase();
+  if (!opensWebSocket(headers)) return said;
+  if (said === "wss") return "https";
+  return said === "ws" ? "http" : said;
+}
+
 export function originOf(
   remoteAddress: string | undefined,
   headers: IncomingHttpHeaders,
@@ -65,7 +92,7 @@ export function originOf(
     const forwarded = FORWARDED.some((name) => headers[name] !== undefined);
     return { address: peer, secure: isLoopback(peer) && !forwarded };
   }
-  const secure = headerText(headers["x-forwarded-proto"]).trim().toLowerCase() === "https";
+  const secure = forwardedScheme(headers) === "https";
   // The nearest address that is not itself a trusted proxy. Anything before it is the client's word.
   const chain = headerText(headers["x-forwarded-for"])
     .split(",")

@@ -136,6 +136,10 @@ function carriesTooMuch(body: Record<string, unknown>): boolean {
   return (
     longerThan(body.operations, ITEMS_PER_REQUEST) ||
     longerThan(body.offers, ITEMS_PER_REQUEST) ||
+    // Each content belongs to an operation of the same push.
+    longerThan(body.contents, ITEMS_PER_REQUEST) ||
+    // The further contents of a download.
+    longerThan(body.more, ITEMS_PER_REQUEST) ||
     longerThan(body.hashes, HASHES_PER_REQUEST)
   );
 }
@@ -415,6 +419,7 @@ export class HttpEdge {
       if (body.value.kind !== kind) return await turnDown(400, "kind-differs", about);
       if (carriesTooMuch(body.value)) return await turnDown(413, "too-large", about);
       if (repeatsMembers(body.value)) return await turnDown(400, "malformed", about);
+      if (kind === "push" && known !== null) this.#guardInlineContent(known, body.value);
       const refusal = known === null ? null : this.#uploadRefusal(kind, known, body.value);
       if (refusal !== null && known !== null) {
         this.#options.onUploadRefused(known.device, known.vault, refusal);
@@ -463,6 +468,30 @@ export class HttpEdge {
       size: toByteSize(size),
       chunkSize: toByteSize(chunkSize),
     });
+  }
+
+  /**
+   * The disk guard for content inside a push. Where an upload of these bytes would be refused now,
+   * the push goes on without its contents: its operations are answered `content-missing`, and the
+   * upload the device then begins is refused, and the owner told, exactly as before.
+   */
+  #guardInlineContent(
+    known: { readonly device: DeviceId; readonly vault: VaultId },
+    body: Record<string, unknown>,
+  ): void {
+    const { uploads } = this.#options;
+    const { contents } = body;
+    if (uploads === null || !Array.isArray(contents) || contents.length === 0) return;
+    let bytes = 0;
+    for (const content of contents) {
+      const text = (content as { readonly bytes?: unknown } | null)?.bytes;
+      if (typeof text === "string") bytes += text.length;
+    }
+    // As for an upload: the content is on the disk twice for a moment.
+    const refusal = uploads.chunk(bytes * 2);
+    if (refusal === null) return;
+    delete body.contents;
+    this.#options.log.warn("inline-content-refused", { vault: known.vault, device: known.device });
   }
 
   #lease(known: boolean): BodyLease {

@@ -41,7 +41,7 @@ The full text is in [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md). In short:
 
 ## Safe setup, in six lines
 
-1. Use the `compose.yaml` that comes with the source, and keep its port line `127.0.0.1:8080:8080`.
+1. Use the `compose.yaml` of [the install guide](docs/INSTALL-DOCKER.md), and keep its port line `127.0.0.1:8080:8080`.
 2. Give the server an HTTPS address (Tailscale, Caddy or the proxy of your NAS), and never use plain HTTP for real notes.
 3. Choose a long password that you use nowhere else, and save the ten recovery codes away from the server.
 4. Connect devices only with codes from your own admin page, and remove a lost device there at once.

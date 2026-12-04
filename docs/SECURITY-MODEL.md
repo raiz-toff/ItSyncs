@@ -42,6 +42,12 @@ the computer it runs on, or a backup file can read every note.
   a restore never writes outside the folder you name.
 - **Too much of anything.** Bodies, connections, uploads and requests have limits, for each device
   and for strangers. When the disk is nearly full, the server takes no new content and loses nothing.
+- **What leaves the server.** One thing, and you can turn it off: once a day the server asks
+  GitHub's public API which release of ItSyncs is the newest. The request names the program and
+  nothing about your server, your devices or your notes, and GitHub sees the address it comes from.
+  The server keeps only the version number of the answer, shows no text GitHub sent, and never
+  updates itself. It contacts no other host and has no telemetry.
+  [New versions](BACKUP-AND-UPDATES.md#new-versions) says how to turn it off.
 
 ## What it does not protect
 
@@ -80,9 +86,9 @@ the computer it runs on, or a backup file can read every note.
 
 ## Safe setup checklist
 
-1. Run the server with Docker and the `compose.yaml` that comes with it. Keep the port line as it is
+1. Run the server with Docker and the `compose.yaml` of [the install guide](INSTALL-DOCKER.md). Keep the port line as it is
    (`127.0.0.1:8080:8080`), so only programs on the same computer reach it.
-2. Give it an HTTPS address (Tailscale, Caddy, or the proxy of your NAS), and write that address in
+2. Give it an HTTPS address ([HTTPS for the server](HTTPS.md)), and write that address in
    `ITSYNCS_PUBLIC_URL`. Never use plain HTTP for real notes.
 3. Put in `ITSYNCS_TRUSTED_PROXIES` only the address your HTTPS program comes from. Leave the
    value in `compose.yaml` as it is when you use that file.
@@ -92,7 +98,7 @@ the computer it runs on, or a backup file can read every note.
 6. Connect devices only with codes you made on your own admin page. Never open a pairing link
    someone else sent you.
 7. When a device is lost, open **Devices** and choose **Remove device** at once.
-8. Make backups (`docs/BACKUP-AND-UPDATES.md`) and keep them where only you can read them.
+8. Make [backups](BACKUP-AND-UPDATES.md#1-back-up) and keep them where only you can read them.
 9. Keep the computer that runs the server updated, and do not give other people `docker` or
    administrator rights on it.
 10. If the server must be reachable from the internet, prefer a private network such as Tailscale

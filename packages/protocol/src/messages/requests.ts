@@ -43,9 +43,23 @@ export interface SequencedEnvelope {
   report: DeviceReport;
 }
 
+/**
+ * The content of a small file, inside the push whose operation names it. A device sends it only
+ * to a server whose capabilities state `inlineContent`. The server checks the bytes against the hash
+ * and keeps them as it keeps an upload, before it decides the operations. Content that is absent
+ * here, or that the server did not take, is answered `content-missing` and uploaded as before.
+ */
+export interface InlineContent {
+  hash: ContentHash;
+  /** Base64 in this transport-neutral form. */
+  bytes: string;
+}
+
 export interface PushRequest extends SequencedEnvelope {
   kind: "push";
   operations: Operation[];
+  /** Absent in a push of a device or for a server that knows none. */
+  contents?: InlineContent[];
 }
 export interface PullRequest extends SequencedEnvelope {
   kind: "pull";

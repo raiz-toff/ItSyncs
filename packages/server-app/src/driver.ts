@@ -64,6 +64,18 @@ export interface DriverOptions {
   readonly onCrash: (cause: unknown, effect: ServerEffect["kind"] | null) => void;
   /** The most inputs that may wait for the write lane. */
   readonly queueLimit?: number;
+  /**
+   * Told of each request, owner action, change or timer as the write lane takes it from the queue,
+   * before the machine sees it. It must not throw.
+   */
+  readonly onLaneInput?: (input: ServerInput) => void;
+  /**
+   * Work for the moments the server has nothing to do: called between two turns of the event loop
+   * while no effect of any lane is in flight and no input waits, once the server serves.
+   * It does one small piece and answers whether more is left. It runs as the lane's own work would,
+   * never beside an effect of the write lane. A throw is a crash, as a failed effect is.
+   */
+  readonly idleWork?: () => boolean;
 }
 
 /** The write lane's own inputs. A transfer runs beside it, so it never waits here. */
@@ -108,6 +120,8 @@ export class ServerDriver {
   /** Nothing more is performed. */
   #halted = false;
   #idleWaiters: (() => void)[] = [];
+  /** A turn of the event loop is asked for, to do idle work in. */
+  #idleAsked = false;
 
   constructor(options: DriverOptions) {
     this.#options = options;
@@ -237,6 +251,7 @@ export class ServerDriver {
       this.#stepping = false;
     }
     if (this.#idle()) this.#tellIdle();
+    if (this.#laneRests()) this.wakeIdleWork();
   }
 
   /** The oldest queued input somebody still waits for, when none already waits in the machine. */
@@ -250,10 +265,52 @@ export class ServerDriver {
     );
     if (held) return null;
     for (let next = this.#queue.shift(); next !== undefined; next = this.#queue.shift()) {
-      if (!next.abandoned()) return next.input;
+      if (!next.abandoned()) {
+        this.#options.onLaneInput?.(next.input);
+        return next.input;
+      }
       next.dropped();
     }
     return null;
+  }
+
+  /**
+   * Nothing of the write lane is under way and nothing waits for it, and no transfer is under way
+   * either: a device that waits for an answer goes before work that can wait.
+   */
+  #laneRests(): boolean {
+    return (
+      this.#started &&
+      !this.#closing &&
+      !this.#halted &&
+      !this.#stepping &&
+      this.#state.phase.kind === "serving" &&
+      this.#inFlight.size === 0 &&
+      this.#inbox.length === 0 &&
+      this.#queue.length === 0 &&
+      this.#state.write.job === null &&
+      this.#state.write.inFlight === null &&
+      this.#state.write.outbox.length === 0 &&
+      this.#state.write.waiting.length === 0
+    );
+  }
+
+  /** Asks for a turn of the event loop in which idle work may run. */
+  wakeIdleWork(): void {
+    if (this.#idleAsked || this.#options.idleWork === undefined) return;
+    this.#idleAsked = true;
+    setImmediate(() => {
+      this.#idleAsked = false;
+      if (!this.#laneRests()) return;
+      let more = false;
+      try {
+        more = this.#options.idleWork?.() ?? false;
+      } catch (cause) {
+        this.#crash(cause, null);
+        return;
+      }
+      if (more) this.wakeIdleWork();
+    });
   }
 
   #step(input: ServerInput): void {

@@ -10,7 +10,7 @@ import { BACKUP, DONE, RECOVERY } from "../words.js";
 
 function Backup(): ReactNode {
   const app = useApp();
-  const { server, backup } = useFacts();
+  const { server, backup, settings } = useFacts();
   const [busy, setBusy] = useState(false);
   if (!app.client.offers("backup-now")) {
     return (
@@ -24,7 +24,7 @@ function Backup(): ReactNode {
             <li key={step}>{step}</li>
           ))}
         </ol>
-        <Details lines={BACKUP.details} />
+        <Details lines={BACKUP.details(settings.backup ?? null)} />
         <p className="measure text-sm text-muted-foreground">{BACKUP.why}</p>
       </Panel>
     );
