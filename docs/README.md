@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../packages/admin-web/assets/app-icon-192.png" width="96" height="96" alt="ItSyncs logo">
+</p>
+
 # ItSyncs guides
 
 ItSyncs keeps your Obsidian notes in sync through a server of your own. This is an early version: keep a backup of your notes.

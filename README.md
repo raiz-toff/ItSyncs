@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="packages/admin-web/assets/app-icon-192.png" width="96" height="96" alt="ItSyncs logo">
+</p>
+
 # ItSyncs
 
 ItSyncs keeps your [Obsidian](https://obsidian.md) notes the same on all your devices, through a server that you run yourself.
