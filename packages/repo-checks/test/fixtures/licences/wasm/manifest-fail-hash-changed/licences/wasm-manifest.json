@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "package": "pkg-x",
+      "file": "module.wasm",
+      "sha256": "8a473bbcd3040391e8fae371bfad5a6507559040220bd79b84a4889c4314b6b8",
+      "sourceRepository": "https://example.test/pkg-x.git",
+      "sourceRevision": "0123456789abcdef0123456789abcdef01234567",
+      "components": [
+        {
+          "name": "pkg-x",
+          "licence": "MIT"
+        },
+        {
+          "name": "libfoo",
+          "licence": "Apache-2.0 OR GPL-3.0-only"
+        }
+      ]
+    }
+  ]
+}

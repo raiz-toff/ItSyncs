@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "package": "@fx/plugin",
+      "file": "glue.js",
+      "sha256": "7230d8d1e745cb342730f4c597b4ecf057d2b15bb55e62c7af42005e915a1761",
+      "sourceRepository": "https://example.test/pkg-x.git",
+      "sourceRevision": "0123456789abcdef0123456789abcdef01234567",
+      "components": [
+        {
+          "name": "pkg-x",
+          "licence": "MIT"
+        },
+        {
+          "name": "libfoo",
+          "licence": "Apache-2.0 OR GPL-3.0-only"
+        }
+      ]
+    }
+  ]
+}

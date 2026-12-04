@@ -1,0 +1,44 @@
+# The server of a try, in Docker, for this computer alone. Never use it for real notes.
+#
+#   docker compose -f dist/try/docker-compose.yaml up -d --build
+#
+# The build downloads the Node image and the packages the server needs.
+name: itsyncs-try
+
+services:
+  server:
+    image: itsyncs:try
+    build:
+      context: ../..
+      dockerfile: packages/server-app/docker/Dockerfile
+    container_name: itsyncs-try
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    tmpfs:
+      - /tmp:mode=1777,size=16m
+      - /run/itsyncs:mode=0700,uid=10001,gid=10001,size=1m
+    volumes:
+      - data:/data
+    environment:
+      ITSYNCS_VAULTS: notes
+      ITSYNCS_TEST_SERVER: "yes"
+      ITSYNCS_LISTEN: 127.0.0.1:8080
+    # The server takes plain HTTP only from its own machine, which here is the container. So a small
+    # program in the container hands over what comes to port 8081. That port is open to this computer
+    # alone (127.0.0.1 under "ports"). Keep it so: whoever reaches it reaches the server unprotected.
+    command:
+      - sh
+      - -c
+      - >-
+        node -e "const n=require('net');n.createServer(a=>{const b=n.connect(8080,'127.0.0.1');
+        a.pipe(b).pipe(a);a.on('error',()=>b.destroy());b.on('error',()=>a.destroy())}).listen(8081)" &
+        exec itsyncs serve
+    ports:
+      - "127.0.0.1:8080:8081"
+    stop_grace_period: 30s
+
+volumes:
+  data:

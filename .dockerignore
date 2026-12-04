@@ -1,0 +1,19 @@
+# What the image's build does not need. The build reads packages/, the lock file and LICENSE.
+**/node_modules
+**/dist
+**/coverage
+.git
+.github
+docs
+specs
+tools
+licences
+compose.yaml
+*.md
+*.png
+**/.env
+**/.env.*
+**/*.sqlite
+**/*.sqlite-wal
+**/*.sqlite-shm
+**/.DS_Store

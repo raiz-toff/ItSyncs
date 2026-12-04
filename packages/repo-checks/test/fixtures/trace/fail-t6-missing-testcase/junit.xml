@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+<testsuite name="scenarios" tests="1">
+<testcase name="SP-001: First" time="0.01" classname="test"/>
+</testsuite>
+</testsuites>

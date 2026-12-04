@@ -1,0 +1,149 @@
+/*
+ * The web admin's design tokens ("Pier light"). DESIGN.md explains each one and gives the measured
+ * contrast. The plugin does not load this file: it uses Obsidian's variables.
+ *
+ * Every colour is written once as light-dark(light, dark). The page follows the system. To force one
+ * theme, set data-theme="light" or data-theme="dark" on <html>.
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* ---- Colour: surfaces ------------------------------------------------ */
+  --ui-bg: light-dark(#f3f6f6, #0b1619); /* page background ("fog" / "night water") */
+  --ui-surface: light-dark(#ffffff, #111f23); /* panels, tables, cards */
+  --ui-surface-sunken: light-dark(#e8eeee, #081113); /* table heads, wells, code */
+  --ui-surface-raised: light-dark(#ffffff, #18292e); /* menus, dialogs (with a shadow) */
+
+  /* ---- Colour: lines --------------------------------------------------- */
+  --ui-border: light-dark(#d2dcdd, #24383d); /* dividers. Decoration only */
+  --ui-border-strong: light-dark(#6f8589, #5f7d83); /* edges of inputs and controls (3:1) */
+
+  /* ---- Colour: text ---------------------------------------------------- */
+  --ui-text: light-dark(#10272c, #e4eeee); /* normal text */
+  --ui-text-muted: light-dark(#3f5a62, #a9bcbf); /* secondary text */
+  --ui-text-subtle: light-dark(#566d73, #8fa5a9); /* captions, timestamps. Still 4.5:1 */
+
+  /* ---- Colour: accent (brand "petrol") --------------------------------- */
+  --ui-accent: light-dark(#0f5e6e, #5cc3d6); /* primary button, selected state */
+  --ui-accent-hover: light-dark(#0b4b58, #7fd3e3);
+  --ui-on-accent: light-dark(#ffffff, #04222a); /* text on --ui-accent */
+  --ui-accent-text: light-dark(#0e5969, #6fcfe0); /* links, accent-coloured text and icons */
+  --ui-accent-soft: light-dark(#dcedf0, #12353d); /* selected row, info background */
+
+  /* ---- Colour: states -------------------------------------------------- */
+  /* success = in sync, done, safe */
+  --ui-success-text: light-dark(#17643a, #6fcf8e);
+  --ui-success-solid: light-dark(#1b6e40, #6fcf8e);
+  --ui-on-success: light-dark(#ffffff, #052611);
+  --ui-success-soft: light-dark(#dff1e5, #10301d);
+  --ui-success-border: light-dark(#4a8c66, #3d8a5a);
+
+  /* warning = "the lamp": something waits for a person. Nothing is lost */
+  --ui-warning-text: light-dark(#7a4b00, #f2be55);
+  --ui-warning-solid: light-dark(#f0b030, #f0b030); /* always with --ui-warning-border in light */
+  --ui-on-warning: light-dark(#2a1c00, #2a1c00);
+  --ui-warning-soft: light-dark(#fff0cc, #33270a);
+  --ui-warning-border: light-dark(#b17a12, #9a7420);
+
+  /* danger = sync is stopped, or an action that removes something */
+  --ui-danger-text: light-dark(#a8231c, #ff938a);
+  --ui-danger-solid: light-dark(#b3261e, #f2756b);
+  --ui-on-danger: light-dark(#ffffff, #2b0806);
+  --ui-danger-soft: light-dark(#fce5e2, #3b1715);
+  --ui-danger-border: light-dark(#c8605a, #b4534c);
+
+  /* ---- Colour: focus and overlays -------------------------------------- */
+  --ui-focus: light-dark(#0f5e6e, #7fd3e3); /* focus ring colour */
+  --ui-scrim: light-dark(rgb(16 39 44 / 0.45), rgb(0 0 0 / 0.6)); /* behind a dialog */
+
+  /* ---- The mark: "Refit loop". No state colour is in it ---------------- */
+  --ui-logo-1: light-dark(#1b7686, #7fd0dd);
+  --ui-logo-2: light-dark(#0a3843, #3a9bad);
+  --ui-logo-3: light-dark(#5fd8e0, #eafcfd);
+  --ui-logo-4: light-dark(#0f5e6e, #55b5c6);
+  --ui-logo-5: light-dark(#06262e, #2f8799);
+
+  /* ---- Typography ------------------------------------------------------ */
+  /* The named fonts are self-hosted with the server (owner's call 2 in README.md).
+     If they are not installed, the system fonts after them are used. */
+  --ui-font-sans:
+    "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans",
+    sans-serif;
+  --ui-font-mono:
+    "Atkinson Hyperlegible Mono", ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas,
+    monospace;
+
+  /* Sizes match Obsidian's UI sizes (12, 13, 15, 20 px), so both surfaces feel related */
+  --ui-font-size-xs: 0.75rem; /* 12px  captions, table heads */
+  --ui-font-size-sm: 0.8125rem; /* 13px  secondary text, dense tables */
+  --ui-font-size-base: 0.9375rem; /* 15px  body */
+  --ui-font-size-md: 1.0625rem; /* 17px  lead sentence, card title */
+  --ui-font-size-lg: 1.25rem; /* 20px  section title */
+  --ui-font-size-xl: 1.5rem; /* 24px  page title */
+  --ui-font-size-2xl: 1.875rem; /* 30px  the one state sentence on the dashboard */
+
+  --ui-line-tight: 1.25; /* headings */
+  --ui-line-normal: 1.5; /* text */
+
+  --ui-weight-normal: 400;
+  --ui-weight-medium: 500;
+  --ui-weight-bold: 700;
+
+  /* ---- Spacing: 4px grid, same steps as Obsidian's --size-4-* ---------- */
+  --ui-space-1: 4px;
+  --ui-space-2: 8px;
+  --ui-space-3: 12px;
+  --ui-space-4: 16px;
+  --ui-space-5: 20px;
+  --ui-space-6: 24px;
+  --ui-space-8: 32px;
+  --ui-space-12: 48px;
+  --ui-space-16: 64px;
+
+  /* ---- Radius ---------------------------------------------------------- */
+  --ui-radius-s: 4px; /* inputs, buttons, badges */
+  --ui-radius-m: 8px; /* panels, cards, menus */
+  --ui-radius-l: 12px; /* dialogs */
+  --ui-radius-full: 999px; /* pills, dots, avatars */
+
+  /* ---- Elevation: borders first, shadows only for things that float ---- */
+  --ui-shadow-1: light-dark(0 1px 2px rgb(16 39 44 / 0.08), 0 1px 2px rgb(0 0 0 / 0.5));
+  --ui-shadow-2: light-dark(0 8px 24px rgb(16 39 44 / 0.16), 0 8px 24px rgb(0 0 0 / 0.6));
+
+  /* ---- Motion ---------------------------------------------------------- */
+  --ui-duration-fast: 150ms; /* press, a chevron */
+  --ui-duration-base: 200ms; /* open, close, expand */
+  --ui-duration-slow: 250ms; /* the wait before a skeleton shows */
+  --ui-ease: cubic-bezier(0.2, 0, 0, 1);
+  --ui-spin: 1.2s; /* one turn of the "syncing" icon */
+
+  /* ---- Layout ---------------------------------------------------------- */
+  --ui-sidebar-width: 232px;
+  --ui-content-max: 1080px;
+  --ui-control-height: 36px; /* buttons and inputs. 44px on touch screens */
+  --ui-focus-width: 2px;
+  --ui-focus-offset: 2px;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --ui-control-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ui-duration-fast: 0ms;
+    --ui-duration-base: 0ms;
+    --ui-duration-slow: 0ms;
+    --ui-spin: 0s; /* the "syncing" icon stands still. The word "Syncing" stays */
+  }
+}

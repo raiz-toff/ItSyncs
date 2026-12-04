@@ -1,0 +1,15 @@
+{
+  "editor:toggle-bold": [
+    {
+      "modifiers": ["Mod"],
+      "key": "B"
+    }
+  ],
+  "app:go-back": [],
+  "switcher:open": [
+    {
+      "modifiers": ["Mod"],
+      "key": "O"
+    }
+  ]
+}

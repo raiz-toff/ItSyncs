@@ -1,0 +1,28 @@
+{
+  "description": "a different person signed off",
+  "range": "base..HEAD",
+  "ops": [
+    {
+      "op": "commit",
+      "name": "Ada Lovelace",
+      "email": "ada@example.test",
+      "message": "chore: root commit before the range"
+    },
+    {
+      "op": "tag",
+      "name": "base"
+    },
+    {
+      "op": "commit",
+      "name": "Ada Lovelace",
+      "email": "ada@example.test",
+      "message": "feat: other\n\nSigned-off-by: Bob Builder <bob@example.test>"
+    }
+  ],
+  "violations": [
+    {
+      "rule": "D2",
+      "subject": "feat: other"
+    }
+  ]
+}

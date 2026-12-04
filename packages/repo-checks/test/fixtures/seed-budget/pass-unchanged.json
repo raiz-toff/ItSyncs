@@ -1,0 +1,12 @@
+{
+  "description": "the budget did not change",
+  "base": {
+    "packages/sim-kernel/seed-budget.json": "{ \"seeds\": 1000, \"lastChangedBy\": \"spec FR-113\" }\n",
+    "docs/ORCHESTRATION-LOG.md": "# Orchestration log\n\n| O12 | Seed budget | Lowering it needs the owner's approval. |\n"
+  },
+  "head": {
+    "packages/sim-kernel/seed-budget.json": "{ \"seeds\": 1000, \"lastChangedBy\": \"spec FR-113\" }\n",
+    "docs/ORCHESTRATION-LOG.md": "# Orchestration log\n\n| O12 | Seed budget | Lowering it needs the owner's approval. |\n"
+  },
+  "violations": []
+}

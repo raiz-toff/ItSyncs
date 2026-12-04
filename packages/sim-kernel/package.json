@@ -1,0 +1,20 @@
+{
+  "name": "@obsidockd/sim-kernel",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": "./dist/src/index.js",
+    "./testing/version-zero": "./dist/src/testing/version-zero.js"
+  },
+  "imports": {
+    "#src/*": "./dist/src/*"
+  },
+  "dependencies": {
+    "@obsidockd/protocol": "0.0.0",
+    "@obsidockd/device-core": "0.0.0",
+    "@obsidockd/server-core": "0.0.0"
+  }
+}

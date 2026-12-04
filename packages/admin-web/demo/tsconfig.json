@@ -1,0 +1,19 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": [],
+    "jsx": "react-jsx",
+    "rootDir": ".",
+    "outDir": "../dist/demo-js",
+    "tsBuildInfoFile": "../dist/demo-js.tsbuildinfo"
+  },
+  "include": ["**/*.ts", "**/*.tsx"],
+  "references": [
+    { "path": ".." },
+    { "path": "../../ui" },
+    { "path": "../../ui-admin" },
+    { "path": "../../ui-admin/preview" },
+    { "path": "../../protocol" }
+  ]
+}

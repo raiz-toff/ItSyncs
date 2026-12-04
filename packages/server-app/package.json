@@ -1,0 +1,28 @@
+{
+  "name": "@obsidockd/server-app",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": "./dist/src/index.js"
+  },
+  "imports": {
+    "#src/*": "./dist/src/*"
+  },
+  "bin": {
+    "itsyncs": "./dist/src/cli.js"
+  },
+  "dependencies": {
+    "@obsidockd/protocol": "0.0.0",
+    "@obsidockd/server-core": "0.0.0",
+    "@obsidockd/server-store": "0.0.0",
+    "@obsidockd/sync-rules": "0.0.0",
+    "@simplewebauthn/server": "14.1.0",
+    "ws": "8.23.0"
+  },
+  "devDependencies": {
+    "@obsidockd/device-core": "0.0.0"
+  }
+}

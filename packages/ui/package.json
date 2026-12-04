@@ -1,0 +1,19 @@
+{
+  "name": "@obsidockd/ui",
+  "version": "0.0.0",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": "./dist/src/index.js",
+    "./testing": "./dist/src/testing/index.js",
+    "./i18n": "./dist/src/i18n/index.js",
+    "./styles/*": "./styles/*"
+  },
+  "imports": {
+    "#src/*": "./dist/src/*"
+  },
+  "dependencies": {
+    "@obsidockd/protocol": "0.0.0"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "name": "@obsidockd/server-core",
+  "version": "0.0.0",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": "./dist/src/index.js",
+    "./journal": "./dist/src/journal/index.js",
+    "./testing": "./dist/src/testing/index.js"
+  },
+  "imports": {
+    "#src/*": "./dist/src/*"
+  },
+  "dependencies": {
+    "@obsidockd/protocol": "0.0.0"
+  },
+  "devDependencies": {
+    "@obsidockd/device-core": "0.0.0"
+  }
+}

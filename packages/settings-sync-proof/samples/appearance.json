@@ -1,0 +1,7 @@
+{
+  "cssTheme": "Minimal",
+  "accentColor": "",
+  "theme": "obsidian",
+  "showRibbon": true,
+  "enabledCssSnippets": ["wide-page", "tokens", "home"]
+}

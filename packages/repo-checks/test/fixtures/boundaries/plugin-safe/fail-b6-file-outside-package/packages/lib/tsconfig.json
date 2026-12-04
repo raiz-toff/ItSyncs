@@ -1,0 +1,1 @@
+{ "compilerOptions": { "lib": ["ES2023"], "types": [], "module": "NodeNext", "moduleResolution": "NodeNext", "noEmit": true }, "include": ["src", "../other/src"] }

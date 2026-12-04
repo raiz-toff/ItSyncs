@@ -1,0 +1,866 @@
+[
+  {
+    "file": "ghost/identity.js",
+    "line": 175,
+    "code": ".filter((d) => d.device === device && d.path === path && d.contentHash === contentHash && d.at < at)",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "d.at is a delivery's ledger time and at is this local write's own, two different records, so they are never equal"
+  },
+  {
+    "file": "ghost/identity.js",
+    "line": 205,
+    "code": "if ((known !== null && known !== target) || (taken !== null && taken !== file)) {",
+    "from": "||",
+    "to": "&&",
+    "occurrence": 0,
+    "reason": "#link is only reached for an unlinked file (callers check linkOf/brandNew) and an unlinked or fresh logical file (callers check fileOf), so known and taken are always null and the condition is false either way"
+  },
+  {
+    "file": "ghost/identity.js",
+    "line": 205,
+    "code": "if ((known !== null && known !== target) || (taken !== null && taken !== file)) {",
+    "from": "!==",
+    "to": "===",
+    "occurrence": 1,
+    "reason": "#link is only reached with known === null (every caller first checks linkOf(file) === null), so known !== target is never evaluated"
+  },
+  {
+    "file": "ghost/identity.js",
+    "line": 205,
+    "code": "if ((known !== null && known !== target) || (taken !== null && taken !== file)) {",
+    "from": "!==",
+    "to": "===",
+    "occurrence": 3,
+    "reason": "#link is only reached with taken === null (callers link only a fresh logical file or one whose fileOf is null), so taken !== file is never evaluated"
+  },
+  {
+    "file": "ghost/identity.js",
+    "line": 268,
+    "code": "if (source === target || this.fileOf(source) !== null)",
+    "from": "||",
+    "to": "&&",
+    "occurrence": 0,
+    "reason": "every caller passes an unlinked source (fileOf checked) and a linked target, so source !== target and fileOf(source) === null: the guard is false either way"
+  },
+  {
+    "file": "ghost/identity.js",
+    "line": 395,
+    "code": "if (sent.file === null || sent.path === null)",
+    "from": "||",
+    "to": "&&",
+    "occurrence": 0,
+    "reason": "a sent move always names its file and its target path (protocol move operation; observe.ts sentRecord), so both sides are false and && and || agree"
+  },
+  {
+    "file": "ghost/identity.js",
+    "line": 446,
+    "code": "return false;",
+    "from": "return false",
+    "to": "return true",
+    "occurrence": 2,
+    "reason": "ref always names a version the identity created (reads and queue items get it from readProvenance), so its hash is never undefined"
+  },
+  {
+    "file": "ghost/identity.js",
+    "line": 448,
+    "code": "if (read.path !== sent.path || read.version === null || read.at >= sent.at)",
+    "from": " >= ",
+    "to": " > ",
+    "occurrence": 0,
+    "reason": "read.at is a vault read's ledger time and sent.at is the sent operation's own, two different records, so they are never equal"
+  },
+  {
+    "file": "ghost/identity.js",
+    "line": 540,
+    "code": "const of = original === null || original === undefined ? null : this.linkOf(original);",
+    "from": "||",
+    "to": "&&",
+    "occurrence": 0,
+    "reason": "linkOf(null) and linkOf(undefined) both return null, since only real FileIds are ever keys of the link map"
+  },
+  {
+    "file": "ghost/identity.js",
+    "line": 667,
+    "code": "if (sent === null || sent === undefined || ref === null || named === null)",
+    "from": "||",
+    "to": "&&",
+    "occurrence": 0,
+    "reason": "when sent is null or undefined, ref = sent?.provenance ?? null is null, so ref === null returns anyway; sent === null && sent === undefined adds nothing"
+  },
+  {
+    "file": "ghost/identity.js",
+    "line": 692,
+    "code": "if (ref === null || this.fileOf(ref.logical) !== null)",
+    "from": "||",
+    "to": "&&",
+    "occurrence": 0,
+    "reason": "ref is never null here (acknowledgementObserved returned on a null ref), and a linked ref.logical that passes on only reaches #absorb, which returns at once for a linked source"
+  },
+  {
+    "file": "ghost/identity.js",
+    "line": 732,
+    "code": "if (file === null || version === null)",
+    "from": "||",
+    "to": "&&",
+    "occurrence": 0,
+    "reason": "an occupant always names an existing version, so version is never null; with file null, lineOf(null) is empty and the next guard returns"
+  },
+  {
+    "file": "ghost/identity.js",
+    "line": 760,
+    "code": "if (this.dutyRoot(held) === root && (found === null || at < found))",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "found only keeps the smallest time; replacing it on a tie stores the same value"
+  },
+  {
+    "file": "ghost/ledger.js",
+    "line": 379,
+    "code": "if (revision.seq > head)",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "rollback head: when revision.seq equals head, `>=` assigns head the value it already holds, so the result is identical"
+  },
+  {
+    "file": "ghost/ledger.js",
+    "line": 404,
+    "code": "edit.at > save.at &&",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "edit.at (an EditRecorded) and save.at (a UserSave): both sides are the `at` of two different ledger records, and every record takes a unique, strictly increasing time from GhostLedger.stamp(), so they are never equal"
+  },
+  {
+    "file": "ghost/ledger.js",
+    "line": 591,
+    "code": ": this.#log.commits.find((commit) => commit.at > restore.at &&",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "commit.at (a commit) and restore.at (an owner action) are the times of two different ledger records, and every record takes a unique, strictly increasing time, so they are never equal"
+  },
+  {
+    "file": "ghost/ledger.js",
+    "line": 659,
+    "code": "const line = (this.#lines.get(file) ?? []).filter((revision) => revision.seq <= position && revision.commitAt < before);",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "revision.commitAt (a commit) and before = action.at (an owner action record): both sides are the `at` of two different ledger records, and every record takes a unique, strictly increasing time from GhostLedger.stamp(), so they are never equal"
+  },
+  {
+    "file": "ghost/ledger.js",
+    "line": 708,
+    "code": "if (named === undefined || named.file !== file || named.commitAt >= action.at)",
+    "from": " >= ",
+    "to": " > ",
+    "occurrence": 0,
+    "reason": "named.commitAt (a commit) and action.at (an owner action) are the times of two different ledger records, and every record takes a unique, strictly increasing time, so they are never equal"
+  },
+  {
+    "file": "ghost/ledger.js",
+    "line": 717,
+    "code": "if (candidate.at >= at)",
+    "from": " >= ",
+    "to": " > ",
+    "occurrence": 0,
+    "reason": "candidate.at (an owner action) and at = commit.at (identity calls ownerExplains only with the commit's own time): both sides are the `at` of two different ledger records, and every record takes a unique, strictly increasing time from GhostLedger.stamp(), so they are never equal"
+  },
+  {
+    "file": "ghost/ledger.js",
+    "line": 727,
+    "code": "return this.#log.undoPoints.some((point) => point.at > after && point.at < before);",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "point.at (an undo point record) and after (an owner action's time) belong to two different ledger records, and every record takes a unique, strictly increasing time, so they are never equal"
+  },
+  {
+    "file": "ghost/ledger.js",
+    "line": 727,
+    "code": "return this.#log.undoPoints.some((point) => point.at > after && point.at < before);",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "point.at (an undo point record) and before (a commit's time) belong to two different ledger records, and every record takes a unique, strictly increasing time, so they are never equal"
+  },
+  {
+    "file": "ghost/ledger.js",
+    "line": 817,
+    "code": "return false;",
+    "from": "return false",
+    "to": "return true",
+    "occurrence": 18,
+    "reason": "the guard never fires: ownerExplains is only called by identity during recordCommit with at = commit.at, the newest stamp, so every owner action on record has a strictly smaller time"
+  },
+  {
+    "file": "ghost/ledger.js",
+    "line": 787,
+    "code": "candidate.at < at &&",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "candidate.at (a server-origin change) and at = commit.at (identity's only call): both sides are the `at` of two different ledger records, and every record takes a unique, strictly increasing time from GhostLedger.stamp(), so they are never equal"
+  },
+  {
+    "file": "ghost/ledger.js",
+    "line": 803,
+    "code": "const changes = this.#log.diskMutations.filter((m) => m.path === path && m.at < before);",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "m.at (a disk mutation) and before = a commit's time (commit.at or revision.commitAt): both sides are the `at` of two different ledger records, and every record takes a unique, strictly increasing time from GhostLedger.stamp(), so they are never equal"
+  },
+  {
+    "file": "ghost/ledger.js",
+    "line": 826,
+    "code": "if (this.#spentDiskChanges.has(latest.at) || latest.at < this.#lastPlainWrite(path)) {",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "latest.at (a disk mutation) and #lastPlainWrite (a plain-write record's time, or 0, below every stamp): both sides are the `at` of two different ledger records, and every record takes a unique, strictly increasing time from GhostLedger.stamp(), so they are never equal"
+  },
+  {
+    "file": "ghost/ledger.js",
+    "line": 830,
+    "code": "if (previous !== undefined && latest.at < previous.commitAt)",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "latest.at (a disk mutation) and previous.commitAt (a commit): both sides are the `at` of two different ledger records, and every record takes a unique, strictly increasing time from GhostLedger.stamp(), so they are never equal"
+  },
+  {
+    "file": "ghost/ledger.js",
+    "line": 842,
+    "code": "const ask = asks.find((a) => a.at < before && !this.#spentDeleteAsks.has(a.at));",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "a.at (a user delete or move) and before = sent.at (identity's only call, from the SentOperation): both sides are the `at` of two different ledger records, and every record takes a unique, strictly increasing time from GhostLedger.stamp(), so they are never equal"
+  },
+  {
+    "file": "ghost/ledger.js",
+    "line": 855,
+    "code": "move.at < before &&",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "move.at (a user move) and before = sent.at (identity's only call, from the SentOperation): both sides are the `at` of two different ledger records, and every record takes a unique, strictly increasing time from GhostLedger.stamp(), so they are never equal"
+  },
+  {
+    "file": "ghost/ledger.js",
+    "line": 898,
+    "code": "return this.#log.commits.some((commit) => commit.at > at && commit.revisions.some((revision) => revision.file === file));",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "commit.at (a commit) and at = cause.at (an exemption cause record): both sides are the `at` of two different ledger records, and every record takes a unique, strictly increasing time from GhostLedger.stamp(), so they are never equal"
+  },
+  {
+    "file": "ghost/ledger.js",
+    "line": 907,
+    "code": "return !(this.#log.decisions.some((d) => d.at > cause.at &&",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "d.at (a decision) and cause.at (a cause record, stamped after the decision that derived it): both sides are the `at` of two different ledger records, and every record takes a unique, strictly increasing time from GhostLedger.stamp(), so they are never equal"
+  },
+  {
+    "file": "ghost/ledger.js",
+    "line": 915,
+    "code": "return !(this.#log.saves.some((s) => s.at > cause.at &&",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "s.at (a user save) and cause.at (a cause record): both sides are the `at` of two different ledger records, and every record takes a unique, strictly increasing time from GhostLedger.stamp(), so they are never equal"
+  },
+  {
+    "file": "ghost/ledger.js",
+    "line": 919,
+    "code": "this.#log.deletes.some((d) => d.at > cause.at && d.device === cause.device && d.path === cause.path));",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "d.at (a user delete) and cause.at (a cause record): both sides are the `at` of two different ledger records, and every record takes a unique, strictly increasing time from GhostLedger.stamp(), so they are never equal"
+  },
+  {
+    "file": "ghost/ledger.js",
+    "line": 923,
+    "code": "return !this.#log.downloadChoices.some((c) => c.at > cause.at && c.device === cause.device && c.file === cause.file);",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "c.at (a download-again choice) and cause.at (a cause record): both sides are the `at` of two different ledger records, and every record takes a unique, strictly increasing time from GhostLedger.stamp(), so they are never equal"
+  },
+  {
+    "file": "invariants/convergence.js",
+    "line": 243,
+    "code": "const later = ledger.log.commits.some((commit) => commit.at > cause.at && commit.plainChangePaths.includes(path));",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "commit.at and cause.at belong to a commit record and a disk-mutation record, two different ledger records; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/convergence.js",
+    "line": 296,
+    "code": "op.at > rollback.at);",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "op.at (sent operation) and rollback.at (rollback record) are times of two different ledger records; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp())"
+  },
+  {
+    "file": "invariants/convergence.js",
+    "line": 300,
+    "code": "const finished = ledger.log.reconcileFinishes.find((e) => e.device === holder.device && e.at > rollback.at);",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "e.at (reconcile-finish record) and rollback.at are times of two different ledger records; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp())"
+  },
+  {
+    "file": "invariants/convergence.js",
+    "line": 302,
+    "code": "const inWindow = (at) => at > rollback.at && at < cutoff;",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "inWindow is called only with the times of save, delete and store-destroyed records, never the rollback record itself; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp())"
+  },
+  {
+    "file": "invariants/convergence.js",
+    "line": 302,
+    "code": "const inWindow = (at) => at > rollback.at && at < cutoff;",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "inWindow's argument is a save, delete or store-destroyed time and cutoff is a reconcile-finish time or +Infinity; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/convergence.js",
+    "line": 333,
+    "code": "const reconciled = ledger.log.reconcileFinishes.some((e) => e.device === holder.device && e.at > rollback.at);",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "e.at (reconcile-finish record) and rollback.at are times of two different ledger records; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp())"
+  },
+  {
+    "file": "invariants/convergence.js",
+    "line": 378,
+    "code": "const later = ledger.log.rollbacks.filter((r) => r.at > ack.at && r.removedHashes.some((removed) => removed.contentHash === hash));",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "r.at (rollback record) and ack.at (acknowledgement record) are times of two different ledger records; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp())"
+  },
+  {
+    "file": "invariants/convergence.js",
+    "line": 396,
+    "code": "const applicable = ledger.log.rollbacks.filter((r) => r.at > ackAt);",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "ackAt is an acknowledgement record's time or -1, and r.at is a rollback record's time (always >= 1); every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/device.js",
+    "line": 67,
+    "code": "read.at > version.at);",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "read.at (vault-read record) and version.at (user-save record) are times of two different ledger records; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp())"
+  },
+  {
+    "file": "invariants/device.js",
+    "line": 74,
+    "code": "edit.at > read.at);",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "edit.at (edit-recorded record) and read.at (vault-read record) are times of two different ledger records; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp())"
+  },
+  {
+    "file": "invariants/device.js",
+    "line": 75,
+    "code": "const crashed = ledger.log.crashes.some((crash) => crash.device === version.device && crash.at > read.at);",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "crash.at (crash record) and read.at (vault-read record) are times of two different ledger records; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp())"
+  },
+  {
+    "file": "invariants/device.js",
+    "line": 80,
+    "code": "const versions = ledger.versions(device).filter((v) => v.at < before);",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "v.at is a user-save time and before is a store-destroyed record's time or +Infinity; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/device.js",
+    "line": 110,
+    "code": "removal.at > version.at &&",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "removal.at comes from ledger.stamp() when the removal is logged (run.ts #logRemoval) and version.at is a user-save record's time; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp())"
+  },
+  {
+    "file": "invariants/device.js",
+    "line": 189,
+    "code": "cause.at < removal.at);",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "cause.at (cause record) and removal.at (stamped by ledger.stamp() at the removal) are two different ledger times; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp())"
+  },
+  {
+    "file": "invariants/device.js",
+    "line": 306,
+    "code": "const held = [...ledger.identity.realizedBy(previous.version)].some((id) => (ledger.revision(id)?.commitAt ?? before) < before);",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "realizedBy only holds IDs of revisions the ledger recorded (its revision map is never pruned), so the left side is always a commit's commitAt, and before is a sent operation's time or +Infinity; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/device.js",
+    "line": 329,
+    "code": "if (hash === null || action.logical === null)",
+    "from": "||",
+    "to": "&&",
+    "occurrence": 0,
+    "reason": "the only caller (derivedContent) passes deletes whose logical is non-null, so the guard reduces to hash === null; with a null hash the mutant falls through to a filter on contentHash === null that no save matches (ledger.versions() saves always carry a hash) and returns hash, i.e. null, as before"
+  },
+  {
+    "file": "invariants/device.js",
+    "line": 335,
+    "code": ".filter((candidate) => candidate.at < action.at &&",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "candidate.at (user-save record) and action.at (user-delete record) are times of two different ledger records; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp())"
+  },
+  {
+    "file": "invariants/device.js",
+    "line": 341,
+    "code": "const held = [...identity.realizedBy(save.version)].some((id) => (ledger.revision(id)?.commitAt ?? before) < before);",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "realizedBy only holds IDs of revisions the ledger recorded (its revision map is never pruned), so the left side is always a commit's commitAt, and before is a sent operation's time or +Infinity; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/device.js",
+    "line": 356,
+    "code": "d.at < sentAt &&",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "d.at is a user-delete time and sentAt is a sent operation's time or +Infinity; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/device.js",
+    "line": 379,
+    "code": "m.at < sentAt &&",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "m.at is a user-move time and sentAt is a sent operation's time or +Infinity; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/journal.js",
+    "line": 25,
+    "code": "if (event.at > at)",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "event.at is a reconcile start/finish record's time and at is a LocalRemoval's time, which run.ts and the fixtures take from ledger.stamp(); every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/journal.js",
+    "line": 37,
+    "code": "entry.at < removal.at &&",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "entry.at is a delivered-entry record's time and removal.at a LocalRemoval's ledger.stamp() time; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/journal.js",
+    "line": 217,
+    "code": ".filter((commit) => commit.at > since)",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "since is a sync-hold record's time (sequenceHoldSince) and commit.at a commit record's time; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/journal.js",
+    "line": 244,
+    "code": "const reset = previous !== undefined && resets.some((at) => at > previous.at && at < applied.at);",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "at is a reconcile-finish record's time, previous.at and applied.at are applied-entry records' times; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/journal.js",
+    "line": 244,
+    "code": "const reset = previous !== undefined && resets.some((at) => at > previous.at && at < applied.at);",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "at is a reconcile-finish record's time, previous.at and applied.at are applied-entry records' times; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/shared.js",
+    "line": 14,
+    "code": "return (a.ordinal - b.ordinal || order(a.seq, b.seq) || order(a.revisionId, b.revisionId)) > 0;",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "the order is 0 only for one revision ID compared with itself, and the true server lists each revision once (its rows come from a table keyed by revision ID), so > 0 and >= 0 never differ"
+  },
+  {
+    "file": "invariants/shared.js",
+    "line": 89,
+    "code": "if (matched !== null && matched < before)",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "matched is a time #noteHeldByServer recorded (a stamp the identity consumed, an ack's or a commit's time) and before is a retention-removal record's time; distinct stamps are never equal"
+  },
+  {
+    "file": "invariants/shared.js",
+    "line": 91,
+    "code": "return ledger.log.acknowledgements.some((ack) => ack.at > after && ack.at < before && discharges(ledger, ack, version));",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "ack.at is an acknowledgement record's time, after is the GhostVersion's own consumed stamp and before a retention-removal record's time; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/shared.js",
+    "line": 91,
+    "code": "return ledger.log.acknowledgements.some((ack) => ack.at > after && ack.at < before && discharges(ledger, ack, version));",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "ack.at is an acknowledgement record's time, after is the GhostVersion's own consumed stamp and before a retention-removal record's time; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/shared.js",
+    "line": 96,
+    "code": "if (matched !== null && matched < before)",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 1,
+    "reason": "matched is a stamp-derived time (identity stamp, ack or commit time) and before is a store-destroyed record's time or +Infinity (device.ts callers); never equal"
+  },
+  {
+    "file": "invariants/shared.js",
+    "line": 99,
+    "code": "ack.at > version.at &&",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "ack.at is an acknowledgement record's time and version.at a user-save record's time; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/shared.js",
+    "line": 100,
+    "code": "ack.at < before &&",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "ack.at is an acknowledgement record's time and before is a store-destroyed record's time or +Infinity (device.ts callers); never equal"
+  },
+  {
+    "file": "invariants/shared.js",
+    "line": 131,
+    "code": "removal.at > saved.at &&",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "removal.at is a retention-removal record's time and saved.at the stamp GhostIdentity consumed when the version was made, which no record shares; never equal"
+  },
+  {
+    "file": "invariants/shared.js",
+    "line": 158,
+    "code": "action.at > after &&",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "action.at is a user-delete record's time and after is always a user-save record's time (version.at); every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/shared.js",
+    "line": 159,
+    "code": "action.at < before &&",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "action.at is a user-delete record's time and before is a store-destroyed record's time or +Infinity; never equal"
+  },
+  {
+    "file": "invariants/shared.js",
+    "line": 167,
+    "code": ".some((save) => save.at > version.at &&",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "save.at and version.at are user-save records' times, equal only for the version itself, which save.contentHash !== version.contentHash already excludes"
+  },
+  {
+    "file": "invariants/shared.js",
+    "line": 168,
+    "code": "save.at < before &&",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "save.at is a user-save record's time and before a store-destroyed record's time (the only callers); every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/shared.js",
+    "line": 175,
+    "code": "if (event.device !== version.device || event.at <= version.at)",
+    "from": " <= ",
+    "to": " < ",
+    "occurrence": 0,
+    "reason": "event.at is a store-destroyed record's time and version.at a user-save record's time; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/shared.js",
+    "line": 195,
+    "code": "if (event.device !== version.device || event.at <= version.at)",
+    "from": " <= ",
+    "to": " < ",
+    "occurrence": 1,
+    "reason": "event.at is a store-destroyed record's time and version.at a user-save record's time; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/shared.js",
+    "line": 205,
+    "code": "const committed = ledger.log.commits.some((commit) => commit.at < event.at &&",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "commit.at is a commit record's time and event.at a store-destroyed record's time; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/shared.js",
+    "line": 217,
+    "code": "read.at > after &&",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "read.at is a vault-read record's time and after is a user-save or crash record's time; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/shared.js",
+    "line": 218,
+    "code": "read.at < before &&",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "read.at is a vault-read record's time and before is a user-save or user-delete record's time (supersededAt); every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/shared.js",
+    "line": 255,
+    "code": "if (crash.device !== device || crash.at <= version.at)",
+    "from": "||",
+    "to": "&&",
+    "occurrence": 0,
+    "reason": "the next line requires crash.discardedVersions to hold this version, and recordDeviceCrash fills it only with that crash's own device's saves made before it, so a crash on another device or before the save is rejected either way"
+  },
+  {
+    "file": "invariants/shared.js",
+    "line": 255,
+    "code": "if (crash.device !== device || crash.at <= version.at)",
+    "from": " <= ",
+    "to": " < ",
+    "occurrence": 0,
+    "reason": "crash.at is a crash record's time and version.at a user-save record's time; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal (and the discardedVersions check rejects an earlier crash anyway)"
+  },
+  {
+    "file": "invariants/shared.js",
+    "line": 264,
+    "code": "record.at > version.at &&",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "record.at is a content-staged record's time and version.at a user-save record's time; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/shared.js",
+    "line": 265,
+    "code": "record.at < settledAt &&",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "record.at is a content-staged record's time and settledAt is a crash, user-save or user-delete record's time; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/shared.js",
+    "line": 270,
+    "code": "edit.at > version.at &&",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "edit.at is an edit-recorded record's time and version.at a user-save record's time; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/shared.js",
+    "line": 271,
+    "code": "edit.at < settledAt);",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "edit.at is an edit-recorded record's time and settledAt is a crash, user-save or user-delete record's time; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/shared.js",
+    "line": 305,
+    "code": "choice.at < removal.at &&",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "choice.at is a remove-local-copy record's time and removal.at a LocalRemoval's ledger.stamp() time; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/shared.js",
+    "line": 321,
+    "code": "cause.at < choice.at &&",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "cause.at is a cause record's time and choice.at a remove-local-copy record's time; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/shared.js",
+    "line": 329,
+    "code": "c.at > choice.at &&",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "c.at is a held-confirmation record's time and choice.at a remove-local-copy record's time; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/shared.js",
+    "line": 330,
+    "code": "c.at < removal.at);",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "c.at is a held-confirmation record's time and removal.at a LocalRemoval's ledger.stamp() time; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/shared.js",
+    "line": 348,
+    "code": "action.at < commit.at &&",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "action.at is a server-origin-delete record's time and commit.at a commit record's time; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/shared.js",
+    "line": 382,
+    "code": "action.at < commit.at &&",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 1,
+    "reason": "action.at is an owner-action record's time and commit.at a commit record's time; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/shared.js",
+    "line": 405,
+    "code": "const action = ledger.log.deletes.find((d) => d.device === sent.device && d.at < sent.at && !spend.deletes.has(d) && concerns(d));",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "d.at is a user-delete record's time and sent.at the stamp recordOperationSent took for the sent record; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/shared.js",
+    "line": 407,
+    "code": "m.at < sent.at &&",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "m.at is a user-move record's time and sent.at the sent-operation record's stamp; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "invariants/shared.js",
+    "line": 423,
+    "code": "m.at < sent.at &&",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 1,
+    "reason": "m.at is a user-move record's time and sent.at the sent-operation record's stamp; every ledger record takes a unique, strictly increasing time (GhostLedger.stamp()), so they are never equal"
+  },
+  {
+    "file": "observe.js",
+    "line": 298,
+    "code": "const inOrder = [...applied].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "the comparator sorts the members of a Set of applied sequences, which are pairwise distinct, so a < b and a <= b (and a > b and a >= b) never differ"
+  },
+  {
+    "file": "observe.js",
+    "line": 298,
+    "code": "const inOrder = [...applied].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "the comparator sorts the members of a Set of applied sequences, which are pairwise distinct, so a < b and a <= b (and a > b and a >= b) never differ"
+  },
+  {
+    "file": "truth.js",
+    "line": 88,
+    "code": "return order > 0;",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "the order is 0 only for one revision ID compared with itself, and the store's revision table is keyed by revision ID, so two rows never share one and > 0 and >= 0 never differ"
+  },
+  {
+    "file": "truth.js",
+    "line": 330,
+    "code": "sources.some((revision) => last !== null && byRevisionOrder(revision, last) < 0);",
+    "from": " < ",
+    "to": " <= ",
+    "occurrence": 0,
+    "reason": "the order is 0 only for a revision with the same sequence, ordinal and ID as the last row, which a table keyed by revision ID never holds twice, and even then a stable sort puts the new row after it, as appending does"
+  },
+  {
+    "file": "truth.js",
+    "line": 377,
+    "code": "if (row.seq > rows.highest)",
+    "from": " > ",
+    "to": " >= ",
+    "occurrence": 0,
+    "reason": "when the row's sequence equals the highest so far, assigning it leaves the same value, so > and >= never differ"
+  },
+  {
+    "file": "ghost/ledger.js",
+    "line": 982,
+    "code": "if (before !== null && ack.at >= before)",
+    "from": " >= ",
+    "to": " > ",
+    "occurrence": 0,
+    "reason": "before is a sent operation's own ledger time and ack.at an acknowledgement's, two different records, and every record takes a later ledger time than the one before it, so they are never equal"
+  }
+]

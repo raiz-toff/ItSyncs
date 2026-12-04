@@ -1,0 +1,20 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": [],
+    "rootDir": "src",
+    "outDir": "dist/src",
+    "tsBuildInfoFile": "dist/src.tsbuildinfo"
+  },
+  "include": ["src"],
+  "references": [
+    { "path": "../protocol" },
+    { "path": "../device-core" },
+    { "path": "../plugin-host" },
+    { "path": "../plugin-store" },
+    { "path": "../obsidian-host" },
+    { "path": "../sync-rules" },
+    { "path": "../ui" }
+  ]
+}

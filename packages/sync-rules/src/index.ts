@@ -1,0 +1,11 @@
+export * from "./conversion.js";
+export * from "./copy-names.js";
+export * from "./diff.js";
+export * from "./local-only.js";
+export * from "./merge.js";
+export * from "./name-notes.js";
+export * from "./path-key.js";
+export * from "./paths.js";
+export * from "./platforms.js";
+export { toNfc, toNfd, UNICODE_VERSION } from "./unicode.js";
+export * from "./utf8.js";

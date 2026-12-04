@@ -1,0 +1,19 @@
+{
+  "name": "@obsidockd/plugin-host",
+  "version": "0.0.0",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": "./dist/src/index.js",
+    "./testing": "./dist/src/testing/index.js"
+  },
+  "imports": {
+    "#src/*": "./dist/src/*"
+  },
+  "dependencies": {
+    "@obsidockd/device-core": "0.0.0",
+    "@obsidockd/protocol": "0.0.0",
+    "@obsidockd/sync-rules": "0.0.0"
+  }
+}

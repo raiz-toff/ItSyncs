@@ -1,0 +1,61 @@
+# ItSyncs: the server that keeps your Obsidian notes in sync.
+# The guide to this file is docs/INSTALL-DOCKER.md. Backup and restore are in docs/BACKUP-AND-UPDATES.md.
+#
+# Start, and after every change to this file:   docker compose up -d
+# See what the server says:                     docker compose logs
+#
+# There is one line to fill in: ITSYNCS_PUBLIC_URL.
+
+name: itsyncs
+
+services:
+  itsyncs:
+    image: itsyncs:local
+    # The image is built on this computer, from the source this file came with. If you keep this file
+    # somewhere else, build the image first (sh tools/docker/build.sh) and delete these three lines.
+    build:
+      context: .
+      dockerfile: packages/server-app/docker/Dockerfile
+    container_name: itsyncs # the commands in the guide use this name
+    restart: unless-stopped # starts again after a restart of the computer
+    stop_grace_period: 40s # time to finish what it is writing
+
+    environment:
+      # FILL IN: the HTTPS address your devices will use, for example
+      # https://my-server.my-net.ts.net (step 2 of the guide says how to get one).
+      # Write it between the quotes, with no slash at its end.
+      ITSYNCS_PUBLIC_URL: ""
+
+      # The program on this computer that gives the server its HTTPS address (Tailscale, Caddy, the
+      # proxy of a NAS) reaches the container from this address. Leave it as it is.
+      ITSYNCS_TRUSTED_PROXIES: 172.30.77.1
+
+    ports:
+      # Left: where this computer offers the server. 127.0.0.1 means that only programs on this
+      # computer reach it, which is what you want: everybody else comes in through HTTPS.
+      # Change the first 8080 if another program uses that port, and give the new number to your
+      # HTTPS program too (step 2 of the guide). Leave the rest.
+      - "127.0.0.1:8080:8080"
+
+    volumes:
+      # Everything the server keeps: your notes, their history, your devices. It is a Docker volume
+      # with the name itsyncs_itsyncs-data. Back it up as docs/BACKUP-AND-UPDATES.md says, and
+      # never copy or change it by hand while the server runs.
+      # For a folder of your choice, write /your/folder:/data here. Make the folder first and give it
+      # to the server's user: sudo mkdir -p /your/folder && sudo chown 10001:10001 /your/folder
+      - itsyncs-data:/data
+
+    # The server needs no special rights. Inside the container it runs as the user 10001, not as root.
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  itsyncs-data:
+
+networks:
+  default:
+    ipam:
+      config:
+        # A fixed range, so that the address under ITSYNCS_TRUSTED_PROXIES is always right.
+        - subnet: 172.30.77.0/24
+          gateway: 172.30.77.1

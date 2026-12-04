@@ -1,0 +1,21 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": ["node"],
+    "rootDir": "src",
+    "outDir": "dist/src",
+    "tsBuildInfoFile": "dist/src.tsbuildinfo"
+  },
+  "include": ["src"],
+  "references": [
+    { "path": "../plugin" },
+    { "path": "../plugin-host" },
+    { "path": "../plugin-store" },
+    { "path": "../plugin-store/test" },
+    { "path": "../protocol" },
+    { "path": "../server-app" },
+    { "path": "../server-store" },
+    { "path": "../sync-rules" }
+  ]
+}

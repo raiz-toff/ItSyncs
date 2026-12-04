@@ -1,0 +1,374 @@
+/*
+ * The page's styles: shadcn/ui's names, filled from our own tokens. Tailwind's own colours, spacing,
+ * sizes and shadows are switched off, so a class can only name a token.
+ */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+/* shadcn/ui's variables. Each is one of our tokens. */
+:root,
+[data-set] {
+  --background: var(--ui-bg);
+  --foreground: var(--ui-text);
+  --card: var(--ui-surface);
+  --card-foreground: var(--ui-text);
+  --popover: var(--ui-surface-raised);
+  --popover-foreground: var(--ui-text);
+  --primary: var(--ui-accent);
+  --primary-hover: var(--ui-accent-hover);
+  --primary-pressed: var(--ui-accent-pressed);
+  --primary-foreground: var(--ui-on-accent);
+  --secondary: var(--ui-surface-sunken);
+  --secondary-foreground: var(--ui-text);
+  --muted: var(--ui-surface-sunken);
+  --muted-foreground: var(--ui-text-muted);
+  --subtle-foreground: var(--ui-text-subtle);
+  --accent: var(--ui-accent-soft);
+  --accent-foreground: var(--ui-text);
+  --link: var(--ui-accent-text);
+  --destructive: var(--ui-danger-solid);
+  --destructive-foreground: var(--ui-on-danger);
+  --border: var(--ui-border);
+  --input: var(--ui-border-strong);
+  --ring: var(--ui-focus);
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-popover: var(--popover);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-pressed: var(--primary-pressed);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle: var(--subtle-foreground);
+  --color-accent: var(--accent);
+  --color-link: var(--link);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-scrim: var(--ui-scrim);
+  --color-good: var(--ui-success-text);
+  --color-good-soft: var(--ui-success-soft);
+  --color-good-border: var(--ui-success-border);
+  --color-attention: var(--ui-warning-text);
+  --color-attention-soft: var(--ui-warning-soft);
+  --color-attention-border: var(--ui-warning-border);
+  --color-stopped: var(--ui-danger-text);
+  --color-stopped-soft: var(--ui-danger-soft);
+  --color-stopped-border: var(--ui-danger-border);
+  --color-info: var(--ui-info-text);
+  --color-info-soft: var(--ui-info-soft);
+  --color-info-border: var(--ui-info-border);
+
+  --spacing-*: initial;
+  --spacing: initial;
+  --spacing-0: 0px;
+  --spacing-px: 1px;
+  --spacing-1: var(--ui-space-1);
+  --spacing-2: var(--ui-space-2);
+  --spacing-3: var(--ui-space-3);
+  --spacing-4: var(--ui-space-4);
+  --spacing-8: var(--ui-space-8);
+  --spacing-row: var(--ui-row-y);
+  --spacing-target: var(--ui-target);
+  --spacing-icon: 20px;
+
+  --radius-*: initial;
+  --radius-sm: var(--ui-radius-s);
+  --radius-md: var(--ui-radius-m);
+  --radius-full: 999px;
+
+  --shadow-*: initial;
+  --shadow-float: var(--ui-shadow-2);
+  --shadow-lift: var(--ui-shadow-1);
+
+  --font-sans: var(--ui-font-sans);
+  --font-mono: var(--ui-font-mono);
+
+  --text-*: initial;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.5;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.5;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.5;
+  --text-md: 1.0625rem;
+  --text-md--line-height: 1.5;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.25;
+  --text-xl: 1.5rem;
+  --text-xl--line-height: 1.25;
+  --text-2xl: 1.875rem;
+  --text-2xl--line-height: 1.25;
+
+  --font-weight-*: initial;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-bold: 700;
+
+  --breakpoint-*: initial;
+  --breakpoint-sm: 40rem;
+  --breakpoint-md: 56rem;
+  --breakpoint-lg: 75rem;
+
+  --ease-*: initial;
+  --ease-ui: var(--ui-ease);
+  --animate-*: initial;
+  --animate-turn: turn var(--ui-spin) linear infinite;
+  --animate-in: fade-in var(--ui-duration-base) var(--ui-ease) both;
+  --animate-out: fade-out var(--ui-duration-fast) var(--ui-ease) both;
+  --animate-rise: rise var(--ui-duration-slow) var(--ui-ease) both;
+  --animate-sink: sink var(--ui-duration-base) var(--ui-ease) both;
+  --animate-pop: pop var(--ui-duration-base) var(--ui-ease) both;
+  --animate-unpop: unpop var(--ui-duration-fast) var(--ui-ease) both;
+  --animate-slide: slide-in var(--ui-duration-slow) var(--ui-ease) both;
+  --animate-unslide: slide-out var(--ui-duration-base) var(--ui-ease) both;
+  --animate-band-a: band-a var(--ui-duration-slow) var(--ui-ease) both;
+  --animate-band-b: band-b var(--ui-duration-slow) var(--ui-ease) both;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes sink {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+@keyframes unpop {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+@keyframes slide-in {
+  from {
+    transform: translateX(var(--slide-from, 100%));
+  }
+}
+@keyframes slide-out {
+  to {
+    transform: translateX(var(--slide-from, 100%));
+  }
+}
+@keyframes band-a {
+  from {
+    transform: translate(6%, -3%);
+  }
+}
+@keyframes band-b {
+  from {
+    transform: translate(-6%, 3%);
+  }
+}
+
+@layer base {
+  html {
+    overflow-y: scroll;
+    -webkit-text-size-adjust: 100%;
+    font-family: var(--ui-font-sans);
+    line-height: 1.5;
+  }
+  html:dir(rtl) {
+    --slide-from: -100%;
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-size: 0.9375rem;
+    min-height: 100dvh;
+    overflow-wrap: anywhere;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  ::selection {
+    background: var(--ui-selection);
+    color: var(--ui-on-selection);
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  button,
+  [role="button"],
+  a,
+  label {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  time {
+    font-variant-numeric: tabular-nums;
+  }
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
+  svg {
+    flex: none;
+  }
+  [data-scroll] {
+    overscroll-behavior: contain;
+  }
+}
+
+@layer components {
+  /* Text is at most 60 characters on a line. */
+  .measure,
+  .measure :where(p, li, span) {
+    max-inline-size: 24em;
+  }
+
+  /* A line stands between two rows, never around one. */
+  .rows > * + * {
+    border-block-start: 1px solid var(--border);
+  }
+
+  /* Between groups. The first one stands right under the head of the page. */
+  .section {
+    padding-block-start: var(--ui-space-8);
+  }
+  [data-head] + .section,
+  .section:first-child {
+    padding-block-start: 0;
+  }
+
+  .safe-bottom {
+    padding-block-end: env(safe-area-inset-bottom);
+  }
+
+  /* Set 2 has the mark in one colour by default (owner's ruling). The nearest set decides. */
+  .logo-own {
+    display: var(--logo-own, inline);
+  }
+  .logo-mono {
+    display: var(--logo-mono, none);
+  }
+  [data-set] {
+    --logo-own: inline;
+    --logo-mono: none;
+  }
+  [data-set="obsidian-glass"] {
+    --logo-own: none;
+    --logo-mono: inline;
+  }
+
+  .qr {
+    background: white;
+    color: black;
+  }
+}
+
+/* A change of colours is one cross-fade of the whole page. It is in nobody's way. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+}
+:root[data-motion="reduce"]::view-transition-group(*),
+:root[data-motion="reduce"]::view-transition-old(*),
+:root[data-motion="reduce"]::view-transition-new(*) {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root,
+  [data-set] {
+    --border: var(--ui-border-strong);
+    --muted-foreground: var(--ui-text);
+    --subtle-foreground: var(--ui-text-muted);
+  }
+}
+
+@media (forced-colors: active) {
+  [data-set] {
+    --logo-own: none;
+    --logo-mono: inline;
+  }
+  [data-variant="primary"],
+  [aria-current="page"],
+  [role="switch"][data-state="checked"],
+  [role="checkbox"][data-state="checked"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+  }
+  [data-panel],
+  [data-slot="badge"],
+  [role="dialog"],
+  [role="alertdialog"],
+  [role="menu"] {
+    border: 1px solid CanvasText;
+  }
+}
+
+/* Printing recovery codes: the codes alone, as black on white, whatever the colours on the screen. */
+@media print {
+  body:has([data-print]) * {
+    visibility: hidden;
+  }
+  body:has([data-print]) [data-print],
+  body:has([data-print]) [data-print] * {
+    visibility: visible;
+  }
+  body:has([data-print]) [data-print] {
+    position: fixed;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    border: 0;
+    background: white;
+    color: black;
+  }
+}

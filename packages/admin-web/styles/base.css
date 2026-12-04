@@ -1,0 +1,89 @@
+/*
+ * Sizes, spacing and motion. They are the same in every colour set. Colours stand in sets.css.
+ */
+
+:root {
+  color-scheme: light dark;
+
+  --ui-font-sans:
+    "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans",
+    sans-serif;
+  --ui-font-mono:
+    "Atkinson Hyperlegible Mono", ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas,
+    monospace;
+
+  /* 4 px grid, five steps: in a group, in a row, around a row, around a panel, between groups */
+  --ui-space-1: 4px;
+  --ui-space-2: 8px;
+  --ui-space-3: 12px;
+  --ui-space-4: 16px;
+  --ui-space-8: 32px;
+
+  --ui-radius-s: 4px;
+  --ui-radius-m: 8px;
+
+  --ui-duration-fast: 150ms;
+  --ui-duration-base: 200ms;
+  --ui-duration-slow: 250ms;
+  --ui-ease: cubic-bezier(0.2, 0, 0, 1);
+  --ui-spin: 1.2s;
+
+  /* What can be pressed, and the space over and under a row */
+  --ui-target: 44px;
+  --ui-row-y: 12px;
+
+  --ui-sidebar-width: 232px;
+  --ui-content-max: 880px;
+
+  /* The logo keeps its own colours (petrol and ice) in every set. Only light or dark changes. */
+  --logo-a: light-dark(#1b7686, #7fd0dd);
+  --logo-a-shade: light-dark(#0a3843, #3a9bad);
+  --logo-a-rim: light-dark(#2f90a1, #a3dce5);
+  --logo-edge: light-dark(#5fd8e0, #eafcfd);
+  --logo-b: light-dark(#0f5e6e, #55b5c6);
+  --logo-b-shade: light-dark(#06262e, #2f8799);
+  --logo-b-rim: light-dark(#1b7686, #7fd0dd);
+}
+
+/* Compact is for a mouse. A finger keeps 44 px. */
+@media (pointer: fine) {
+  :root[data-density="compact"] {
+    --ui-target: 36px;
+    --ui-row-y: 4px;
+  }
+}
+
+[data-mode="light"] {
+  color-scheme: light;
+}
+[data-mode="dark"] {
+  color-scheme: dark;
+}
+
+:root[data-text="90"] {
+  font-size: 90%;
+}
+:root[data-text="110"] {
+  font-size: 110%;
+}
+:root[data-text="120"] {
+  font-size: 120%;
+}
+:root[data-text="130"] {
+  font-size: 130%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ui-duration-fast: 0ms;
+    --ui-duration-base: 0ms;
+    --ui-duration-slow: 0ms;
+    --ui-spin: 0s;
+  }
+}
+:root[data-motion="reduce"] {
+  --ui-duration-fast: 0ms;
+  --ui-duration-base: 0ms;
+  --ui-duration-slow: 0ms;
+  --ui-spin: 0s;
+}

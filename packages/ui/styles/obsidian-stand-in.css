@@ -1,0 +1,331 @@
+/*
+ * For the preview page and the tests only. The values of Obsidian's default theme, from its
+ * developer documentation, and a rough copy of its own buttons. The plugin never loads this file.
+ */
+.theme-light,
+.theme-dark {
+  --size-2-1: 2px;
+  --size-2-2: 4px;
+  --size-2-3: 6px;
+  --size-4-1: 4px;
+  --size-4-2: 8px;
+  --size-4-3: 12px;
+  --size-4-4: 16px;
+  --size-4-5: 20px;
+  --size-4-6: 24px;
+  --radius-s: 4px;
+  --radius-m: 8px;
+  --button-radius: 5px;
+  --input-radius: 5px;
+  --modal-radius: 12px;
+  --border-width: 1px;
+  --font-ui-smaller: 12px;
+  --font-ui-small: 13px;
+  --font-ui-medium: 15px;
+  --font-ui-large: 20px;
+  --font-normal: 400;
+  --font-medium: 500;
+  --font-semibold: 600;
+  --font-bold: 700;
+  --line-height-normal: 1.5;
+  --line-height-tight: 1.3;
+  --icon-s: 16px;
+  --icon-stroke: 1.75px;
+  --cursor: default;
+  --cursor-link: pointer;
+  --font-monospace: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  --icon-color: var(--text-muted);
+  --status-bar-font-size: var(--font-ui-smaller);
+  --status-bar-text-color: var(--text-muted);
+  --modal-background: var(--background-primary);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--text-normal);
+  background: var(--background-secondary);
+}
+
+.theme-light {
+  color-scheme: light;
+  --background-primary: #ffffff;
+  --background-primary-alt: #fafafa;
+  --background-secondary: #f6f6f6;
+  --background-secondary-alt: #fcfcfc;
+  --background-modifier-border: #e4e4e4;
+  --background-modifier-border-hover: #dadada;
+  --background-modifier-hover: #f0f0f0;
+  --background-modifier-form-field: #ffffff;
+  --text-normal: #222222;
+  --text-muted: #5c5c5c;
+  --text-accent: #7852ee;
+  --text-on-accent: #ffffff;
+  --text-success: #08b94e;
+  --text-warning: #ec7500;
+  --text-error: #e93147;
+  --color-green: #08b94e;
+  --color-orange: #ec7500;
+  --interactive-normal: #ffffff;
+  --interactive-accent: #7852ee;
+}
+
+.theme-dark {
+  color-scheme: dark;
+  --background-primary: #1c1c1c;
+  --background-primary-alt: #232323;
+  --background-secondary: #282828;
+  --background-secondary-alt: #333333;
+  --background-modifier-border: #3f3f3f;
+  --background-modifier-border-hover: #555555;
+  --background-modifier-hover: #363636;
+  --background-modifier-form-field: #2e2e2e;
+  --text-normal: #dadada;
+  --text-muted: #b3b3b3;
+  --text-accent: #a882ff;
+  --text-on-accent: #ffffff;
+  --text-success: #44cf6e;
+  --text-warning: #e9973f;
+  --text-error: #fb464c;
+  --color-green: #44cf6e;
+  --color-orange: #e9973f;
+  --interactive-normal: #2e2e2e;
+  --interactive-accent: #7852ee;
+}
+
+.theme-light button,
+.theme-dark button {
+  padding: 4px 12px;
+  font: inherit;
+  color: var(--text-normal);
+  background: var(--interactive-normal);
+  border: 1px solid var(--text-muted);
+  border-radius: var(--button-radius);
+}
+
+.theme-light .itsyncs-btn.mod-cta,
+.theme-dark .itsyncs-btn.mod-cta {
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+  border-color: transparent;
+}
+
+/* Obsidian's own button that is only an icon. */
+.theme-light .clickable-icon,
+.theme-dark .clickable-icon {
+  color: var(--icon-color);
+  background: none;
+  border-color: transparent;
+}
+
+/* A rough copy of Obsidian's own dialogs, rows, menus, messages and view headers. */
+.theme-light .modal,
+.theme-dark .modal {
+  box-sizing: border-box;
+  width: min(100%, 480px);
+  padding: 16px;
+  color: var(--text-normal);
+  background: var(--modal-background);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--modal-radius);
+}
+
+.theme-light .modal.is-wide,
+.theme-dark .modal.is-wide {
+  width: min(100%, 900px);
+}
+
+.modal-title {
+  margin: 0 0 12px;
+  font-size: var(--font-ui-large);
+  font-weight: var(--font-semibold);
+  line-height: var(--line-height-tight);
+  overflow-wrap: anywhere;
+}
+
+.modal-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.modal-button-container {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-block-start: 16px;
+}
+
+.setting-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  min-height: 44px;
+  padding-block: 12px;
+  border-block-start: 1px solid var(--background-modifier-border);
+}
+
+.setting-item:first-child,
+.setting-item.setting-item-heading {
+  border-block-start: 0;
+}
+
+.setting-item.mod-sub {
+  padding-block: 0;
+  padding-inline-start: 16px;
+}
+
+.setting-item-info {
+  flex: 1 1 0;
+  min-width: 128px;
+}
+
+.setting-item-name {
+  color: var(--text-normal);
+  overflow-wrap: anywhere;
+}
+
+.setting-item-heading .setting-item-name {
+  font-weight: var(--font-semibold);
+}
+
+.setting-item-description {
+  max-width: 44ch;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.setting-item-control {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.setting-item-control button:not(.clickable-icon) {
+  width: 112px;
+}
+
+.setting-item-control input {
+  min-height: 32px;
+  padding: 0 8px;
+  color: var(--text-normal);
+  background: var(--background-modifier-form-field);
+  border: 1px solid var(--text-muted);
+  border-radius: var(--input-radius);
+}
+
+.checkbox-container {
+  width: 40px;
+  accent-color: var(--interactive-accent);
+}
+
+.vertical-tab-content {
+  color: var(--text-normal);
+}
+
+.vertical-tab-content summary {
+  min-height: 44px;
+}
+
+.menu {
+  display: grid;
+  width: min(100%, 280px);
+  padding: 4px;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border-hover);
+  border-radius: var(--radius-m);
+}
+
+.theme-light .menu .menu-item,
+.theme-dark .menu .menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--text-normal);
+  background: none;
+  border-color: transparent;
+  text-align: start;
+}
+
+.theme-light .menu .menu-item[aria-disabled="true"],
+.theme-dark .menu .menu-item[aria-disabled="true"] {
+  color: var(--text-muted);
+}
+
+.menu .menu-item.is-warning {
+  border-block-start: 1px solid var(--background-modifier-border);
+}
+
+.menu svg,
+.view-header svg,
+.setting-item svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--icon-stroke);
+}
+
+.notice {
+  box-sizing: border-box;
+  width: min(100%, 320px);
+  padding: 12px;
+  color: var(--text-normal);
+  background: var(--background-secondary-alt);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  overflow-wrap: anywhere;
+}
+
+.notice p {
+  margin: 0 0 8px;
+}
+
+.view-header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px;
+}
+
+.view-header-title {
+  flex: 1;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.theme-light .view-action,
+.theme-dark .view-action {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+
+.theme-light .mod-link,
+.theme-dark .mod-link {
+  background: none;
+  border-color: transparent;
+  text-decoration: underline;
+}
+
+.theme-light .modal .mod-cta,
+.theme-dark .modal .mod-cta,
+.theme-light .setting-item .mod-cta,
+.theme-dark .setting-item .mod-cta {
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+  border-color: transparent;
+}
+
+.theme-light .mod-warning,
+.theme-dark .mod-warning {
+  border-color: var(--text-error);
+}
+
+.theme-light [aria-disabled="true"],
+.theme-dark [aria-disabled="true"] {
+  border-style: dashed;
+}

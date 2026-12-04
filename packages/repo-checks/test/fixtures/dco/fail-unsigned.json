@@ -1,0 +1,28 @@
+{
+  "description": "a commit with no trailer",
+  "range": "base..HEAD",
+  "ops": [
+    {
+      "op": "commit",
+      "name": "Ada Lovelace",
+      "email": "ada@example.test",
+      "message": "chore: root commit before the range"
+    },
+    {
+      "op": "tag",
+      "name": "base"
+    },
+    {
+      "op": "commit",
+      "name": "Ada Lovelace",
+      "email": "ada@example.test",
+      "message": "feat: unsigned"
+    }
+  ],
+  "violations": [
+    {
+      "rule": "D1",
+      "subject": "feat: unsigned"
+    }
+  ]
+}

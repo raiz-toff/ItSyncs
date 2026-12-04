@@ -1,0 +1,1221 @@
+/*
+ * The device's styles: Obsidian's variables only, so the plugin follows any theme (DESIGN.md 12).
+ * Words are in --text-normal or --text-muted. The colours of success, warning and error are for
+ * icons and edges only, because in Obsidian's default theme they are too pale for words (5.4).
+ *
+ * Every rule stands under `.itsyncs-root`, and none names an element or a class of Obsidian: its own
+ * dialogs, rows, menus and messages look as Obsidian and the theme draw them. There are no cascade
+ * layers, because a rule in a layer loses to Obsidian's, which are in none.
+ *
+ * It runs in iOS 16.4 and in Obsidian 1.7 (a test looks). Space has five steps: --size-4-1, -2, -3,
+ * -4 and -6 (4, 8, 12, 16 and 24 px).
+ */
+.itsyncs-root {
+  --itsyncs-duration: 150ms;
+  --itsyncs-open: 200ms;
+  --itsyncs-join: 800ms;
+  --itsyncs-spin: 1.2s;
+  --itsyncs-control: 28px;
+  --itsyncs-row: 44px;
+  --itsyncs-act: 96px;
+  --itsyncs-line: 44ch;
+  container-type: inline-size;
+  font-size: var(--font-ui-small);
+  line-height: var(--line-height-normal);
+  color: var(--text-normal);
+}
+
+/* In the status bar the words give the width, and a container would have none. */
+.itsyncs-root:has(> .itsyncs-status) {
+  container-type: normal;
+}
+
+@media (pointer: coarse) {
+  .itsyncs-root {
+    --itsyncs-control: 44px;
+    --itsyncs-row: 48px;
+  }
+}
+
+.is-mobile .itsyncs-root {
+  --itsyncs-control: 44px;
+  --itsyncs-row: 48px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .itsyncs-root {
+    --itsyncs-duration: 0ms;
+    --itsyncs-open: 0ms;
+    --itsyncs-join: 0ms;
+    --itsyncs-spin: 0s;
+  }
+
+  .itsyncs-root .itsyncs-spin {
+    animation: none;
+  }
+}
+
+/* Only our own elements lose the browser's margins. */
+.itsyncs-root [class^="itsyncs-"] {
+  margin: 0;
+}
+
+.itsyncs-root ul,
+.itsyncs-root ol {
+  padding: 0;
+  list-style: none;
+}
+
+.itsyncs-root :focus-visible {
+  outline: 2px solid var(--text-normal);
+  outline-offset: 2px;
+}
+
+.itsyncs-root .itsyncs-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Icons and tones */
+.itsyncs-root .itsyncs-icon {
+  display: inline-grid;
+  width: var(--icon-size, var(--icon-s));
+  height: var(--icon-size, var(--icon-s));
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--icon-stroke);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.itsyncs-root .itsyncs-tone-good {
+  color: var(--text-success);
+}
+
+.itsyncs-root .itsyncs-tone-busy,
+.itsyncs-root .itsyncs-tone-quiet {
+  color: var(--text-muted);
+}
+
+.itsyncs-root .itsyncs-tone-attention {
+  color: var(--text-warning);
+}
+
+.itsyncs-root .itsyncs-tone-stopped {
+  color: var(--text-error);
+}
+
+.itsyncs-root .itsyncs-tone-info {
+  color: var(--text-accent);
+}
+
+.itsyncs-root .itsyncs-spin {
+  animation: itsyncs-turn var(--itsyncs-spin) linear infinite;
+}
+
+.itsyncs-root .itsyncs-chevron {
+  --icon-size: 16px;
+  color: var(--text-muted);
+  transition: transform var(--itsyncs-duration);
+}
+
+/* Towards the end of the line, in a right-to-left language too. */
+.itsyncs-root:dir(rtl) .itsyncs-chevron {
+  scale: -1 1;
+}
+
+.itsyncs-root [open] > summary > .itsyncs-chevron {
+  transform: rotate(90deg);
+}
+
+/* The mark. Its two bands close into one loop, once, when all work is done. */
+.itsyncs-root .itsyncs-logo {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: currentColor;
+  overflow: visible;
+}
+
+.itsyncs-root .is-joining .itsyncs-band,
+.itsyncs-root .is-joining > .itsyncs-band {
+  animation: itsyncs-join var(--itsyncs-join) cubic-bezier(0.2, 0, 0, 1);
+}
+
+.itsyncs-root .is-joining .itsyncs-band-end,
+.itsyncs-root .is-joining > .itsyncs-band-end {
+  animation: itsyncs-join-end var(--itsyncs-join) cubic-bezier(0.2, 0, 0, 1);
+}
+
+@keyframes itsyncs-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* A new state arrives. Nothing around it moves. */
+@keyframes itsyncs-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes itsyncs-mark {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+
+@keyframes itsyncs-join {
+  from {
+    transform: translate(12%, -6%);
+  }
+
+  60% {
+    transform: none;
+  }
+}
+
+/* The edge of the second band lights when the loop is closed, and stays. */
+@keyframes itsyncs-join-end {
+  from {
+    opacity: 0.5;
+    transform: translate(-12%, 6%);
+  }
+
+  60% {
+    opacity: 0.5;
+    transform: none;
+  }
+}
+
+@keyframes itsyncs-give-way {
+  0%,
+  75% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes itsyncs-take-over {
+  0%,
+  75% {
+    opacity: 0;
+  }
+}
+
+/* Status bar */
+.itsyncs-root .itsyncs-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  max-width: 100%;
+  height: auto;
+  min-height: 24px;
+  padding: 0 var(--size-4-2);
+  font-size: var(--status-bar-font-size);
+  font-variant-numeric: tabular-nums;
+  color: var(--status-bar-text-color);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-s);
+  box-shadow: none;
+  cursor: var(--cursor);
+}
+
+.itsyncs-root .itsyncs-status-extra {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.itsyncs-root .itsyncs-scene-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-4);
+}
+
+/* The mark, and where the notes are synced to */
+.itsyncs-root .itsyncs-head {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  min-height: 24px;
+  color: var(--text-muted);
+}
+
+/* The status: one line, one reason, one action. Its first line has one height in every state. */
+.itsyncs-root .itsyncs-hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--size-4-1) var(--size-4-3);
+  padding-block: var(--size-4-1);
+}
+
+.itsyncs-root .itsyncs-hero-mark {
+  --icon-size: 24px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: var(--background-modifier-hover);
+  border-radius: 999px;
+  animation: itsyncs-mark var(--itsyncs-open);
+}
+
+@supports (color: color-mix(in oklch, red 10%, transparent)) {
+  .itsyncs-root .itsyncs-hero-mark {
+    background: color-mix(in oklch, currentColor 14%, transparent);
+  }
+}
+
+.itsyncs-root .itsyncs-hero-mark > * {
+  grid-area: 1 / 1;
+}
+
+.itsyncs-root .itsyncs-hero-mark > .itsyncs-logo {
+  width: 28px;
+  height: 28px;
+  animation: itsyncs-give-way var(--itsyncs-join) both;
+}
+
+.itsyncs-root .itsyncs-hero-mark.is-joining > .itsyncs-icon {
+  animation: itsyncs-take-over var(--itsyncs-join) both;
+}
+
+.itsyncs-root .itsyncs-hero-words {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--size-4-2);
+  min-height: 48px;
+}
+
+.itsyncs-root .itsyncs-hero-line {
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+  line-height: var(--line-height-tight);
+  color: var(--text-normal);
+  overflow-wrap: anywhere;
+  animation: itsyncs-in var(--itsyncs-open);
+}
+
+.itsyncs-root .itsyncs-hero-reason {
+  max-width: var(--itsyncs-line);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.itsyncs-root .itsyncs-hero-act {
+  display: grid;
+  place-items: center;
+  min-width: var(--itsyncs-control);
+  min-height: var(--itsyncs-control);
+}
+
+.itsyncs-root .itsyncs-hero-bar {
+  grid-column: 2 / -1;
+  height: 4px;
+}
+
+.itsyncs-root .itsyncs-hero-good,
+.itsyncs-root .itsyncs-hero-busy,
+.itsyncs-root .itsyncs-hero-quiet,
+.itsyncs-root .itsyncs-hero-attention,
+.itsyncs-root .itsyncs-hero-info {
+  color: var(--text-normal);
+}
+
+/* Sync has stopped: the one state with a surface of its own. */
+.itsyncs-root .itsyncs-hero-stopped {
+  padding: var(--size-4-3);
+  background: var(--background-secondary-alt);
+  border: var(--border-width) solid var(--text-error);
+  border-radius: var(--radius-m);
+}
+
+/* Layout */
+.itsyncs-root .itsyncs-view,
+.itsyncs-root .itsyncs-conflict,
+.itsyncs-root .itsyncs-history,
+.itsyncs-root .itsyncs-conflicts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--size-4-3);
+}
+
+.itsyncs-root .itsyncs-body,
+.itsyncs-root .itsyncs-group,
+.itsyncs-root .itsyncs-section-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--size-4-2);
+  min-width: 0;
+}
+
+.itsyncs-root .itsyncs-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+}
+
+.itsyncs-root .itsyncs-group-title {
+  display: flex;
+  align-items: center;
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+  color: var(--text-normal);
+}
+
+.itsyncs-root .itsyncs-number {
+  margin-inline-start: var(--size-4-2);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-normal);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+/* Items of one kind */
+.itsyncs-root .itsyncs-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--size-4-2);
+  animation: itsyncs-in var(--itsyncs-open);
+}
+
+.itsyncs-root .itsyncs-section-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--size-4-2);
+  min-height: var(--itsyncs-row);
+}
+
+/* Rows: what it is, one short reason, one action. The rest opens under it. */
+.itsyncs-root .itsyncs-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.itsyncs-root .itsyncs-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--itsyncs-act);
+  column-gap: var(--size-4-2);
+  align-items: start;
+}
+
+.itsyncs-root .itsyncs-item-line {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  min-height: var(--itsyncs-row);
+  padding-block: var(--size-4-1);
+}
+
+.itsyncs-root .itsyncs-item-more {
+  grid-area: 1 / 1 / 2 / 3;
+  min-width: 0;
+}
+
+/* One action column: its buttons begin and end at one line, whatever they say. */
+.itsyncs-root .itsyncs-item-act {
+  grid-area: 1 / 2;
+  display: grid;
+  align-items: center;
+  min-height: var(--itsyncs-row);
+}
+
+/* At the first line of a tall row, and in the middle of a short one. */
+.itsyncs-root .itsyncs-item-icons,
+.itsyncs-root .itsyncs-item-end {
+  display: grid;
+  align-content: center;
+  align-self: start;
+  min-height: calc(var(--itsyncs-row) - var(--size-4-2));
+}
+
+.itsyncs-root .itsyncs-item-words {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.itsyncs-root .itsyncs-item-title {
+  max-width: var(--itsyncs-line);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-medium);
+  color: var(--text-normal);
+}
+
+.itsyncs-root .itsyncs-item-sub {
+  display: grid;
+  max-width: var(--itsyncs-line);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.itsyncs-root .itsyncs-item-end {
+  white-space: nowrap;
+}
+
+.itsyncs-root .itsyncs-item-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--size-4-2);
+  padding-block: 0 var(--size-4-3);
+  padding-inline-start: var(--size-4-6);
+  animation: itsyncs-in var(--itsyncs-open);
+}
+
+.itsyncs-root .itsyncs-item-note {
+  padding-block: var(--size-4-1);
+}
+
+.itsyncs-root .itsyncs-other {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--size-4-1);
+}
+
+.itsyncs-root summary {
+  box-sizing: border-box;
+  min-height: 24px;
+  list-style: none;
+  border-radius: var(--radius-s);
+  cursor: var(--cursor);
+}
+
+.itsyncs-root summary::-webkit-details-marker {
+  display: none;
+}
+
+.itsyncs-root summary:hover {
+  background: var(--background-modifier-hover);
+}
+
+/* Long lists: every row has one height. */
+.itsyncs-root .itsyncs-window {
+  max-height: 440px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  contain: content;
+  border-block: var(--border-width) solid var(--background-modifier-border);
+}
+
+.itsyncs-root .itsyncs-even {
+  position: relative;
+}
+
+.itsyncs-root .itsyncs-path-row {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  min-height: var(--itsyncs-row);
+  min-width: 0;
+}
+
+/* Closed at first */
+.itsyncs-root .itsyncs-closed > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  min-height: var(--itsyncs-row);
+}
+
+.itsyncs-root .itsyncs-more > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  min-height: var(--itsyncs-control);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.itsyncs-root .itsyncs-more-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--size-4-2);
+  padding-block: var(--size-4-1) var(--size-4-2);
+  animation: itsyncs-in var(--itsyncs-open);
+}
+
+.itsyncs-root .itsyncs-day {
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-medium);
+  color: var(--text-muted);
+}
+
+/* Words */
+.itsyncs-root .itsyncs-text,
+.itsyncs-root .itsyncs-empty {
+  max-width: var(--itsyncs-line);
+  overflow-wrap: anywhere;
+}
+
+.itsyncs-root .itsyncs-empty > p {
+  margin: 0;
+}
+
+.itsyncs-root .itsyncs-safe,
+.itsyncs-root .itsyncs-todo {
+  color: var(--text-normal);
+}
+
+.itsyncs-root .itsyncs-reason {
+  max-width: var(--itsyncs-line);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.itsyncs-root .itsyncs-help,
+.itsyncs-root .itsyncs-time,
+.itsyncs-root .itsyncs-progress-words {
+  max-width: var(--itsyncs-line);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.itsyncs-root .itsyncs-path {
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.itsyncs-root .itsyncs-file {
+  max-width: var(--itsyncs-line);
+  display: inline-flex;
+  flex-wrap: wrap;
+  column-gap: var(--size-4-1);
+  min-width: 0;
+}
+
+.itsyncs-root .itsyncs-file-name {
+  overflow-wrap: anywhere;
+}
+
+.itsyncs-root .itsyncs-file-folder {
+  font-weight: var(--font-normal);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.itsyncs-root .itsyncs-paths {
+  display: grid;
+}
+
+.itsyncs-root .itsyncs-note {
+  font-weight: var(--font-medium);
+}
+
+.itsyncs-root .itsyncs-details {
+  display: grid;
+  justify-items: start;
+  gap: var(--size-4-1);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.itsyncs-root .itsyncs-details-title {
+  margin: 0;
+  font-weight: var(--font-medium);
+}
+
+.itsyncs-root .itsyncs-kv {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--size-4-1) var(--size-4-3);
+}
+
+.itsyncs-root .itsyncs-kv > dt {
+  color: var(--text-muted);
+}
+
+.itsyncs-root .itsyncs-kv > dd {
+  margin: 0;
+  max-width: var(--itsyncs-line);
+  color: var(--text-normal);
+  overflow-wrap: anywhere;
+}
+
+.itsyncs-root .itsyncs-facts {
+  display: grid;
+  gap: var(--size-4-2);
+}
+
+.itsyncs-root .itsyncs-facts > li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--size-4-2);
+}
+
+/* Controls. Buttons are Obsidian's own. */
+.itsyncs-root .itsyncs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+.itsyncs-root .itsyncs-actions-end {
+  justify-content: flex-end;
+}
+
+.itsyncs-root .itsyncs-btn {
+  height: auto;
+  min-height: var(--itsyncs-control);
+  padding: 0 var(--size-4-3);
+  font-size: var(--font-ui-small);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  transition: transform var(--itsyncs-duration);
+}
+
+.itsyncs-root .itsyncs-btn-row {
+  width: 100%;
+  padding: 0 var(--size-4-1);
+}
+
+.itsyncs-root .itsyncs-btn:active,
+.itsyncs-root .itsyncs-icon-btn:active {
+  transform: scale(0.97);
+}
+
+/* Not Obsidian's warning button: its words are below 4.5:1 in the default theme. */
+.itsyncs-root .itsyncs-btn-danger {
+  color: var(--text-normal);
+  border: 1px solid var(--text-error);
+}
+
+.itsyncs-root .itsyncs-btn[aria-disabled="true"] {
+  color: var(--text-muted);
+  background: var(--background-primary);
+  border: 1px dashed var(--text-muted);
+  box-shadow: none;
+}
+
+.itsyncs-root .itsyncs-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: var(--itsyncs-control);
+  height: var(--itsyncs-control);
+  padding: 0;
+  color: var(--text-muted);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-s);
+  box-shadow: none;
+}
+
+.itsyncs-root .itsyncs-icon-btn:hover {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+
+.itsyncs-root .itsyncs-link {
+  display: inline-flex;
+  align-items: center;
+  min-width: 24px;
+  height: auto;
+  min-height: var(--itsyncs-control);
+  padding: 0;
+  font: inherit;
+  color: var(--text-normal);
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  cursor: var(--cursor-link);
+}
+
+.itsyncs-root .itsyncs-link[aria-disabled="true"] {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.itsyncs-root .itsyncs-problem {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--size-4-2);
+  padding: var(--size-4-2) var(--size-4-3);
+  color: var(--text-normal);
+  background: var(--background-secondary-alt);
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  overflow-wrap: anywhere;
+}
+
+.itsyncs-root .itsyncs-problem > p {
+  max-width: var(--itsyncs-line);
+  margin: 0;
+}
+
+@supports (color: color-mix(in oklch, red 10%, transparent)) {
+  .itsyncs-root .itsyncs-problem {
+    background: color-mix(in oklch, var(--color-orange) 12%, transparent);
+  }
+}
+
+.itsyncs-root .itsyncs-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-normal);
+}
+
+.itsyncs-root .itsyncs-badge > span {
+  color: var(--text-normal);
+}
+
+.itsyncs-root .itsyncs-progress {
+  display: grid;
+  align-content: start;
+  gap: var(--size-4-1);
+  min-height: 28px;
+}
+
+.itsyncs-root progress {
+  width: 100%;
+  height: 4px;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--background-modifier-border-hover);
+}
+
+.itsyncs-root ::-webkit-progress-bar {
+  background: var(--background-modifier-border-hover);
+}
+
+.itsyncs-root ::-webkit-progress-value {
+  background: var(--interactive-accent);
+  border-radius: 999px;
+}
+
+.itsyncs-root .itsyncs-empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--size-4-2);
+  color: var(--text-muted);
+}
+
+/* A list on its way has the rows' height. It shows only when the wait is long enough to see. */
+.itsyncs-root .itsyncs-skeleton {
+  display: grid;
+  gap: var(--size-4-2);
+  animation: itsyncs-in var(--itsyncs-open) var(--itsyncs-open) backwards;
+}
+
+.itsyncs-root .itsyncs-skeleton-row {
+  height: calc(var(--itsyncs-row) - var(--size-4-2));
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-border);
+}
+
+.itsyncs-root .itsyncs-steps {
+  display: flex;
+  gap: var(--size-4-1);
+}
+
+.itsyncs-root .itsyncs-step {
+  width: 24px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--background-modifier-border-hover);
+}
+
+.itsyncs-root .itsyncs-step.is-done {
+  background: var(--interactive-accent);
+}
+
+/* Conflict view */
+.itsyncs-root .itsyncs-dialog-title {
+  max-width: var(--itsyncs-line);
+  font-size: var(--font-ui-large);
+  font-weight: var(--font-semibold);
+  line-height: var(--line-height-tight);
+  color: var(--text-normal);
+  overflow-wrap: anywhere;
+}
+
+.itsyncs-root .itsyncs-place {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+}
+
+.itsyncs-root .itsyncs-versions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--size-4-2);
+}
+
+.itsyncs-root .itsyncs-version {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-1) var(--size-4-2);
+  padding: var(--size-4-2) var(--size-4-3);
+  border-radius: var(--radius-s);
+}
+
+.itsyncs-root .itsyncs-version > .itsyncs-file {
+  flex: 1 1 128px;
+}
+
+.itsyncs-root .itsyncs-version-label {
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+  color: var(--text-normal);
+}
+
+.itsyncs-root .itsyncs-version .itsyncs-file-folder,
+.itsyncs-root .itsyncs-version .itsyncs-time {
+  color: var(--text-normal);
+}
+
+.itsyncs-root .itsyncs-diff-box {
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-primary);
+  overflow: hidden;
+}
+
+.itsyncs-root .itsyncs-diff-head {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: var(--size-4-3) var(--size-4-1);
+  border-block-end: var(--border-width) solid var(--background-modifier-border);
+}
+
+.itsyncs-root .itsyncs-diff-head > .itsyncs-help {
+  flex: 1;
+  max-width: none;
+}
+
+.itsyncs-root .itsyncs-diff {
+  max-height: 50vh;
+  overflow-y: auto;
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+}
+
+.itsyncs-root .itsyncs-fold > summary {
+  padding-inline: var(--size-4-3);
+  color: var(--text-muted);
+  background: var(--background-primary-alt);
+}
+
+.itsyncs-root .itsyncs-lines {
+  display: block;
+}
+
+.itsyncs-root .itsyncs-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.itsyncs-root .itsyncs-line.is-different {
+  font-weight: var(--font-medium);
+}
+
+.itsyncs-root .itsyncs-cell {
+  display: grid;
+  grid-template-columns: 2ch minmax(0, 1fr);
+  padding-inline: var(--size-4-3);
+}
+
+.itsyncs-root .itsyncs-cell-left {
+  display: grid;
+}
+
+/* One column: a line that is the same in both stands once. */
+.itsyncs-root .itsyncs-cell-right,
+.itsyncs-root .itsyncs-cell-none {
+  display: none;
+}
+
+.itsyncs-root .itsyncs-line-mark {
+  font-family: var(--font-monospace);
+  font-weight: var(--font-bold);
+}
+
+.itsyncs-root .itsyncs-line-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.itsyncs-root .itsyncs-line-this-device,
+.itsyncs-root .itsyncs-version-this-device,
+.itsyncs-root .itsyncs-line-server,
+.itsyncs-root .itsyncs-version-server {
+  background: var(--background-primary-alt);
+}
+
+@supports (color: color-mix(in oklch, red 10%, transparent)) {
+  .itsyncs-root .itsyncs-line-this-device,
+  .itsyncs-root .itsyncs-version-this-device {
+    background: color-mix(in oklch, var(--color-orange) 12%, transparent);
+  }
+
+  .itsyncs-root .itsyncs-line-server,
+  .itsyncs-root .itsyncs-version-server {
+    background: color-mix(in oklch, var(--color-green) 12%, transparent);
+  }
+}
+
+/* The choice stays in view under a long difference. */
+.itsyncs-root .itsyncs-choice {
+  position: sticky;
+  inset-block-end: 0;
+  padding-block: var(--size-4-2);
+  background: var(--background-primary);
+}
+
+/* History */
+.itsyncs-root .itsyncs-history-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+.itsyncs-root .itsyncs-history-title {
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+  color: var(--text-normal);
+  overflow-wrap: anywhere;
+}
+
+.itsyncs-root .itsyncs-entries {
+  display: grid;
+}
+
+.itsyncs-root .itsyncs-entry .itsyncs-item-sub {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--size-4-2);
+}
+
+.itsyncs-root .itsyncs-entry .itsyncs-item-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--size-4-2);
+}
+
+.itsyncs-root .itsyncs-entry.is-current .itsyncs-item-title {
+  font-weight: var(--font-semibold);
+}
+
+.itsyncs-root .itsyncs-entry.is-gone .itsyncs-item-title {
+  font-weight: var(--font-normal);
+}
+
+/* A part in its place */
+.itsyncs-root .itsyncs-hero-bar progress {
+  display: block;
+}
+
+.itsyncs-root .itsyncs-hero > .itsyncs-actions,
+.itsyncs-root .itsyncs-hero > .itsyncs-more {
+  grid-column: 2 / -1;
+}
+
+.itsyncs-root .itsyncs-hero-words > .itsyncs-hero-reason {
+  grid-column: 1;
+}
+
+.itsyncs-root .itsyncs-hero-words > .itsyncs-status-extra {
+  grid-area: 1 / 2;
+}
+
+.itsyncs-root .itsyncs-view > .itsyncs-group {
+  padding-block-start: var(--size-4-2);
+  border-block-start: var(--border-width) solid var(--background-modifier-border);
+}
+
+.itsyncs-root .itsyncs-section + .itsyncs-section {
+  padding-block-start: var(--size-4-2);
+  border-block-start: var(--border-width) solid var(--background-modifier-border);
+}
+
+.itsyncs-root .itsyncs-section-head ~ * {
+  margin-inline-start: var(--size-4-6);
+}
+
+.itsyncs-root .itsyncs-item > .itsyncs-item-line {
+  grid-area: 1 / 1 / 2 / 3;
+  min-width: 0;
+}
+
+/* The row's button stands beside the line, not inside it: one control never holds another. */
+.itsyncs-root .itsyncs-item:has(> .itsyncs-item-act) > .itsyncs-item-line,
+.itsyncs-root .itsyncs-item:has(> .itsyncs-item-act) > .itsyncs-item-more > .itsyncs-item-line {
+  margin-inline-end: calc(var(--itsyncs-act) + var(--size-4-2));
+}
+
+.itsyncs-root .itsyncs-closed > summary > .itsyncs-group-title {
+  flex: 1;
+}
+
+.itsyncs-root .itsyncs-even > li {
+  box-sizing: border-box;
+  height: var(--itsyncs-row);
+  overflow: hidden;
+}
+
+.itsyncs-root .itsyncs-even[data-live] {
+  display: block;
+}
+
+.itsyncs-root .itsyncs-even[data-live] > li {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+}
+
+.itsyncs-root .itsyncs-even .itsyncs-file {
+  flex-wrap: nowrap;
+}
+
+.itsyncs-root .itsyncs-even .itsyncs-file-name,
+.itsyncs-root .itsyncs-even .itsyncs-file-folder {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.itsyncs-root .itsyncs-even .itsyncs-file-folder {
+  flex: 1 1 0;
+}
+
+/*
+ * Nothing is listed: the status stands in the middle of the panel and the record at its end, so no
+ * stretch is left empty. Every state without items has this shape, so a change moves nothing.
+ */
+.itsyncs-root .itsyncs-view.is-calm {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-height: max(100%, 344px);
+}
+
+.itsyncs-root .is-calm > .itsyncs-hero {
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  justify-items: center;
+  text-align: center;
+}
+
+.itsyncs-root .is-calm > .itsyncs-hero > .itsyncs-hero-mark {
+  --icon-size: 40px;
+  width: 88px;
+  height: 88px;
+  margin-block-end: var(--size-4-3);
+}
+
+.itsyncs-root .is-calm > .itsyncs-hero > .itsyncs-hero-mark > .itsyncs-logo {
+  width: 48px;
+  height: 48px;
+}
+
+.itsyncs-root .is-calm > .itsyncs-hero > .itsyncs-hero-words {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  justify-items: center;
+  row-gap: var(--size-4-1);
+  width: 100%;
+  min-height: 56px;
+}
+
+.itsyncs-root .is-calm .itsyncs-hero-line {
+  font-size: var(--font-ui-large);
+}
+
+.itsyncs-root .is-calm .itsyncs-hero-words > .itsyncs-status-extra {
+  grid-area: auto;
+}
+
+.itsyncs-root .is-calm > .itsyncs-hero > .itsyncs-hero-bar {
+  width: min(100%, 200px);
+}
+
+.itsyncs-root .is-calm > .itsyncs-hero > .itsyncs-actions,
+.itsyncs-root .is-calm > .itsyncs-hero > .itsyncs-hero-bar,
+.itsyncs-root .is-calm > .itsyncs-hero > .itsyncs-more {
+  grid-column: 1;
+}
+
+.itsyncs-root .is-calm > .itsyncs-hero > .itsyncs-more[open] {
+  text-align: start;
+}
+
+/* Wide: the two versions stand side by side. */
+@container (min-width: 520px) {
+  .itsyncs-root .itsyncs-versions,
+  .itsyncs-root .itsyncs-line {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .itsyncs-root .itsyncs-cell-right,
+  .itsyncs-root .itsyncs-cell-none {
+    display: grid;
+  }
+}
+
+/* A phone: a main button fills the width. In a side panel on a computer it does not. */
+@container (max-width: 480px) {
+  .is-mobile .itsyncs-root .itsyncs-hero > .itsyncs-actions > .itsyncs-btn,
+  .is-mobile .itsyncs-root .itsyncs-choice > .itsyncs-actions > .itsyncs-btn {
+    flex: 1 1 100%;
+  }
+
+  .is-mobile .itsyncs-root .itsyncs-hero > .itsyncs-actions {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+}
+
+@media (pointer: coarse) {
+  .itsyncs-root .itsyncs-status,
+  .itsyncs-root summary {
+    min-height: 44px;
+  }
+}
+
+.is-mobile .itsyncs-root summary {
+  min-height: 44px;
+}
+
+/* The one rule outside: a width for the buttons we add to Obsidian's rows, so they end at one line. */
+.itsyncs-row-button {
+  width: 112px;
+}

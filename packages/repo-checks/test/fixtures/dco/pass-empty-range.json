@@ -1,0 +1,17 @@
+{
+  "description": "no commits after the base",
+  "range": "base..HEAD",
+  "ops": [
+    {
+      "op": "commit",
+      "name": "Ada Lovelace",
+      "email": "ada@example.test",
+      "message": "chore: root commit before the range"
+    },
+    {
+      "op": "tag",
+      "name": "base"
+    }
+  ],
+  "violations": []
+}

@@ -1,0 +1,23 @@
+{
+  "description": "a commit whose trailer matches its author",
+  "range": "base..HEAD",
+  "ops": [
+    {
+      "op": "commit",
+      "name": "Ada Lovelace",
+      "email": "ada@example.test",
+      "message": "chore: root commit before the range"
+    },
+    {
+      "op": "tag",
+      "name": "base"
+    },
+    {
+      "op": "commit",
+      "name": "Ada Lovelace",
+      "email": "ada@example.test",
+      "message": "feat: a\n\nSigned-off-by: Ada Lovelace <ada@example.test>"
+    }
+  ],
+  "violations": []
+}

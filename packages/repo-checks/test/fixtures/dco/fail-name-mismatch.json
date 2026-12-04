@@ -1,0 +1,28 @@
+{
+  "description": "the trailer name differs from the author name",
+  "range": "base..HEAD",
+  "ops": [
+    {
+      "op": "commit",
+      "name": "Ada Lovelace",
+      "email": "ada@example.test",
+      "message": "chore: root commit before the range"
+    },
+    {
+      "op": "tag",
+      "name": "base"
+    },
+    {
+      "op": "commit",
+      "name": "Ada Lovelace",
+      "email": "ada@example.test",
+      "message": "feat: name\n\nSigned-off-by: Someone Else <ada@example.test>"
+    }
+  ],
+  "violations": [
+    {
+      "rule": "D2",
+      "subject": "feat: name"
+    }
+  ]
+}

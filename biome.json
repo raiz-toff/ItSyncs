@@ -1,0 +1,91 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": {
+    "includes": [
+      "packages/**",
+      "package.json",
+      "tsconfig.json",
+      "tsconfig.base.json",
+      "biome.json",
+      "licences/**",
+      "!**/dist",
+      "!**/node_modules",
+      "!packages/repo-checks/test/fixtures",
+      "!packages/admin-web/assets"
+    ]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "double"
+    }
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended"
+    }
+  },
+  "overrides": [
+    {
+      "includes": [
+        "packages/protocol/src/**",
+        "packages/device-core/src/**",
+        "packages/plugin-store/src/**"
+      ],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noNodejsModules": "error"
+          },
+          "style": {
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "process": "Plugin-side code runs without Node or Electron APIs.",
+                  "Buffer": "Plugin-side code runs without Node or Electron APIs.",
+                  "require": "Plugin-side code runs without Node or Electron APIs.",
+                  "module": "Plugin-side code runs without Node or Electron APIs.",
+                  "__dirname": "Plugin-side code runs without Node or Electron APIs.",
+                  "__filename": "Plugin-side code runs without Node or Electron APIs.",
+                  "global": "Plugin-side code runs without Node or Electron APIs.",
+                  "globalThis": "Core code must not reach ambient globals.",
+                  "window": "Plugin-side code runs without DOM globals.",
+                  "self": "Plugin-side code runs without DOM globals.",
+                  "eval": "Dynamic code evaluation is forbidden.",
+                  "Function": "Dynamic code evaluation is forbidden.",
+                  "Reflect": "Core code must not use Reflect.",
+                  "Date": "Core code takes time from its environment, never from Date.",
+                  "performance": "Core code takes time from its environment.",
+                  "setTimeout": "Core code takes time from its environment.",
+                  "setInterval": "Core code takes time from its environment.",
+                  "setImmediate": "Core code takes time from its environment.",
+                  "queueMicrotask": "Core code must not schedule work on its own.",
+                  "fetch": "Core code performs no I/O.",
+                  "crypto": "Core code performs no platform calls.",
+                  "WeakRef": "Core code must be deterministic.",
+                  "FinalizationRegistry": "Core code must be deterministic.",
+                  "Intl": "Core code must not depend on ICU data."
+                }
+              }
+            }
+          },
+          "suspicious": {
+            "noTsIgnore": "error"
+          }
+        }
+      }
+    }
+  ]
+}

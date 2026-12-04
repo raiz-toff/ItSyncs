@@ -1,0 +1,299 @@
+/*
+ * The colour sets of the page. Made by build/sets.ts from the owner's token files: change a colour
+ * there. Each colour is light-dark(light, dark), and [data-mode] says which of the two is used.
+ */
+
+/* Petrol and ice */
+[data-set="petrol-ice"] {
+  --ui-bg: light-dark(#f3f6f6, #0b1619);
+  --ui-surface: light-dark(#ffffff, #111f23);
+  --ui-surface-sunken: light-dark(#e8eeee, #081113);
+  --ui-surface-raised: light-dark(#ffffff, #18292e);
+  --ui-border: light-dark(#d2dcdd, #24383d);
+  --ui-border-strong: light-dark(#6f8589, #64868d);
+  --ui-text: light-dark(#10272c, #e4eeee);
+  --ui-text-muted: light-dark(#3f5a62, #a9bcbf);
+  --ui-text-subtle: light-dark(#566d73, #8fa5a9);
+  --ui-accent: light-dark(#0f5e6e, #5cc3d6);
+  --ui-accent-hover: light-dark(#0b4b58, #7fd3e3);
+  --ui-on-accent: light-dark(#ffffff, #04222a);
+  --ui-accent-text: light-dark(#0e5969, #6fcfe0);
+  --ui-accent-soft: light-dark(#dcedf0, #12353d);
+  --ui-success-text: light-dark(#056c43, #8fe5a7);
+  --ui-success-solid: light-dark(#007a4b, #8ce1a4);
+  --ui-on-success: light-dark(#ffffff, #081d0f);
+  --ui-success-soft: light-dark(#e2f8ea, #0f2817);
+  --ui-success-border: light-dark(#419066, #3e8454);
+  --ui-warning-text: light-dark(#815c08, #f0ad15);
+  --ui-warning-solid: light-dark(#f6b324, #f6b324);
+  --ui-on-warning: light-dark(#221602, #221602);
+  --ui-warning-soft: light-dark(#fdecd1, #34260c);
+  --ui-warning-border: light-dark(#a8780b, #9c6f07);
+  --ui-danger-text: light-dark(#91040e, #f47368);
+  --ui-danger-solid: light-dark(#a70511, #ee6e63);
+  --ui-on-danger: light-dark(#ffffff, #28100e);
+  --ui-danger-soft: light-dark(#fed9d4, #491f1b);
+  --ui-danger-border: light-dark(#cd534a, #c25a51);
+  --ui-focus: light-dark(#0f5e6e, #7fd3e3);
+  --ui-scrim: light-dark(rgb(16 39 44 / 0.45), rgb(0 0 0 / 0.6));
+  --ui-accent-pressed: light-dark(#083c47, #49adc0);
+  --ui-info-text: light-dark(#0e5969, #6fcfe0);
+  --ui-info-solid: light-dark(#0f5e6e, #5cc3d6);
+  --ui-on-info: light-dark(#ffffff, #04222a);
+  --ui-info-soft: light-dark(#dcedf0, #12353d);
+  --ui-info-border: light-dark(#4b8a97, #3a8494);
+  --ui-selection: light-dark(#b5e3ea, #1d5360);
+  --ui-on-selection: light-dark(#10272c, #e4eeee);
+  --ui-chart-1: light-dark(#1c9eaa, #17a5b2);
+  --ui-chart-2: light-dark(#455c03, #76923b);
+  --ui-chart-3: light-dark(#2067bf, #276dc6);
+  --ui-chart-4: light-dark(#962f71, #99547c);
+  --ui-shadow-1: light-dark(0 1px 2px rgb(16 39 44 / 0.08), 0 1px 2px rgb(0 0 0 / 0.5));
+  --ui-shadow-2: light-dark(0 8px 24px rgb(16 39 44 / 0.16), 0 8px 24px rgb(0 0 0 / 0.6));
+}
+
+/* Obsidian glass */
+[data-set="obsidian-glass"] {
+  --ui-bg: light-dark(#edf2f0, #080e0b);
+  --ui-surface: light-dark(#fbfdfc, #101714);
+  --ui-surface-sunken: light-dark(#e2e7e5, #030806);
+  --ui-surface-raised: light-dark(#ffffff, #1b2220);
+  --ui-border: light-dark(#d3dad7, #29332f);
+  --ui-border-strong: light-dark(#777f7c, #6b7a74);
+  --ui-text: light-dark(#141d1a, #e5edea);
+  --ui-text-muted: light-dark(#4a5450, #a4aca8);
+  --ui-text-subtle: light-dark(#5b6561, #8d9592);
+  --ui-accent: light-dark(#1a3d33, #bbe2d4);
+  --ui-accent-hover: light-dark(#0a2f25, #c7efe1);
+  --ui-on-accent: light-dark(#ffffff, #001c14);
+  --ui-accent-text: light-dark(#014e45, #7aedce);
+  --ui-accent-soft: light-dark(#d7eae3, #132d26);
+  --ui-success-text: light-dark(#006933, #93dd8f);
+  --ui-success-solid: light-dark(#1e7942, #93dd8f);
+  --ui-on-success: light-dark(#ffffff, #0c1d0c);
+  --ui-success-soft: light-dark(#e4f8e8, #142713);
+  --ui-success-border: light-dark(#468c5c, #447f42);
+  --ui-warning-text: light-dark(#785c00, #e4b320);
+  --ui-warning-solid: light-dark(#e8b616, #eaba2b);
+  --ui-on-warning: light-dark(#201702, #201702);
+  --ui-warning-soft: light-dark(#faeed1, #32270c);
+  --ui-warning-border: light-dark(#9b7912, #93720d);
+  --ui-danger-text: light-dark(#910315, #ef7770);
+  --ui-danger-solid: light-dark(#a3141f, #ea726b);
+  --ui-on-danger: light-dark(#ffffff, #28100f);
+  --ui-danger-soft: light-dark(#ffd9d5, #491f1d);
+  --ui-danger-border: light-dark(#ca5651, #bf5c57);
+  --ui-focus: light-dark(#006452, #9afbdf);
+  --ui-scrim: light-dark(rgb(14 24 21 / 0.5), rgb(0 0 0 / 0.6));
+  --ui-accent-pressed: light-dark(#02231b, #b1d5c9);
+  --ui-info-text: light-dark(#014e45, #7aedce);
+  --ui-info-solid: light-dark(#1a3d33, #bbe2d4);
+  --ui-on-info: light-dark(#ffffff, #001c14);
+  --ui-info-soft: light-dark(#d7eae3, #132d26);
+  --ui-info-border: light-dark(#57867e, #398370);
+  --ui-selection: light-dark(#9bead3, #144a3d);
+  --ui-on-selection: light-dark(#141d1a, #e5edea);
+  --ui-chart-1: light-dark(#05a579, #007555);
+  --ui-chart-2: light-dark(#026bb9, #3a96ec);
+  --ui-chart-3: light-dark(#455c0c, #719507);
+  --ui-chart-4: light-dark(#962f71, #c45b9b);
+  --ui-shadow-1: light-dark(0 1px 2px rgb(20 29 26 / 0.08), 0 1px 2px rgb(0 0 0 / 0.5));
+  --ui-shadow-2: light-dark(0 8px 24px rgb(20 29 26 / 0.16), 0 8px 24px rgb(0 0 0 / 0.6));
+}
+
+/* Slate-indigo */
+[data-set="slate-indigo"] {
+  --ui-bg: light-dark(#f1f5f9, #0e151f);
+  --ui-surface: light-dark(#ffffff, #171f28);
+  --ui-surface-sunken: light-dark(#e7ebef, #080f18);
+  --ui-surface-raised: light-dark(#ffffff, #232b35);
+  --ui-border: light-dark(#d6dbe1, #2c3847);
+  --ui-border-strong: light-dark(#7c8188, #73859b);
+  --ui-text: light-dark(#192533, #e6ecf3);
+  --ui-text-muted: light-dark(#465364, #b0b5bd);
+  --ui-text-subtle: light-dark(#5a6779, #9ba1a8);
+  --ui-accent: light-dark(#274c77, #8abdeb);
+  --ui-accent-hover: light-dark(#153a64, #9fd0fd);
+  --ui-on-accent: light-dark(#ffffff, #051727);
+  --ui-accent-text: light-dark(#244e7f, #98cbf5);
+  --ui-accent-soft: light-dark(#e1edfa, #1f364d);
+  --ui-success-text: light-dark(#006b4b, #91e3b4);
+  --ui-success-solid: light-dark(#0e7856, #8de0b0);
+  --ui-on-success: light-dark(#ffffff, #051e11);
+  --ui-success-soft: light-dark(#e0f9ec, #0b2819);
+  --ui-success-border: light-dark(#448e6f, #438661);
+  --ui-warning-text: light-dark(#875806, #f5a939);
+  --ui-warning-solid: light-dark(#f8ac3d, #fcaf41);
+  --ui-on-warning: light-dark(#231502, #231502);
+  --ui-warning-soft: light-dark(#ffebd3, #37250d);
+  --ui-warning-border: light-dark(#b1740c, #a66d0d);
+  --ui-danger-text: light-dark(#8f0a1a, #ef7671);
+  --ui-danger-solid: light-dark(#a21924, #ea716d);
+  --ui-on-danger: light-dark(#ffffff, #28100f);
+  --ui-danger-soft: light-dark(#ffd9d5, #491f1d);
+  --ui-danger-border: light-dark(#c85754, #bf5c58);
+  --ui-focus: light-dark(#274c77, #9ae0fc);
+  --ui-scrim: light-dark(rgb(22 32 52 / 0.48), rgb(0 0 0 / 0.6));
+  --ui-accent-pressed: light-dark(#092c53, #7cacd7);
+  --ui-info-text: light-dark(#244e7f, #98cbf5);
+  --ui-info-solid: light-dark(#274c77, #8abdeb);
+  --ui-on-info: light-dark(#ffffff, #051727);
+  --ui-info-soft: light-dark(#e1edfa, #1f364d);
+  --ui-info-border: light-dark(#6583a8, #6687a2);
+  --ui-selection: light-dark(#b5def7, #264e6e);
+  --ui-on-selection: light-dark(#192533, #e6ecf3);
+  --ui-chart-1: light-dark(#1b68bf, #226ec5);
+  --ui-chart-2: light-dark(#455c03, #719507);
+  --ui-chart-3: light-dark(#00a0a1, #27a6a6);
+  --ui-chart-4: light-dark(#962f71, #99547c);
+  --ui-shadow-1: light-dark(0 1px 2px rgb(25 37 51 / 0.08), 0 1px 2px rgb(0 0 0 / 0.5));
+  --ui-shadow-2: light-dark(0 8px 24px rgb(25 37 51 / 0.16), 0 8px 24px rgb(0 0 0 / 0.6));
+}
+
+/* Neutral grey */
+[data-set="neutral-grey"] {
+  --ui-bg: light-dark(#f5f5f5, #141414);
+  --ui-surface: light-dark(#ffffff, #1c1c1c);
+  --ui-surface-sunken: light-dark(#ebebeb, #0d0d0d);
+  --ui-surface-raised: light-dark(#ffffff, #282828);
+  --ui-border: light-dark(#dbdbdb, #353535);
+  --ui-border-strong: light-dark(#818181, #7f7f7f);
+  --ui-text: light-dark(#1d1d1d, #ebebeb);
+  --ui-text-muted: light-dark(#515151, #afafaf);
+  --ui-text-subtle: light-dark(#666666, #9c9c9c);
+  --ui-accent: light-dark(#005da1, #72bcf5);
+  --ui-accent-hover: light-dark(#014b83, #94cffd);
+  --ui-on-accent: light-dark(#ffffff, #041827);
+  --ui-accent-text: light-dark(#085a9b, #83c5f9);
+  --ui-accent-soft: light-dark(#dfeffe, #1a3248);
+  --ui-success-text: light-dark(#056c43, #8fe5a7);
+  --ui-success-solid: light-dark(#007a4b, #8ce1a4);
+  --ui-on-success: light-dark(#ffffff, #081d0f);
+  --ui-success-soft: light-dark(#e2f8ea, #0f2817);
+  --ui-success-border: light-dark(#419066, #3e8454);
+  --ui-warning-text: light-dark(#815c08, #f0ad15);
+  --ui-warning-solid: light-dark(#f6b324, #f6b324);
+  --ui-on-warning: light-dark(#221602, #221602);
+  --ui-warning-soft: light-dark(#fdecd1, #34260c);
+  --ui-warning-border: light-dark(#a8780b, #9c6f07);
+  --ui-danger-text: light-dark(#91040e, #f47368);
+  --ui-danger-solid: light-dark(#a70511, #ee6e63);
+  --ui-on-danger: light-dark(#ffffff, #28100e);
+  --ui-danger-soft: light-dark(#fed9d4, #491f1b);
+  --ui-danger-border: light-dark(#cd534a, #c25a51);
+  --ui-focus: light-dark(#005da1, #94cffd);
+  --ui-scrim: light-dark(rgb(20 20 20 / 0.45), rgb(0 0 0 / 0.6));
+  --ui-accent-pressed: light-dark(#023d6c, #66abe0);
+  --ui-info-text: light-dark(#085a9b, #83c5f9);
+  --ui-info-solid: light-dark(#005da1, #72bcf5);
+  --ui-on-info: light-dark(#ffffff, #041827);
+  --ui-info-soft: light-dark(#dfeffe, #1a3248);
+  --ui-info-border: light-dark(#5185ba, #5883a5);
+  --ui-selection: light-dark(#b0dafe, #1a4b73);
+  --ui-on-selection: light-dark(#1d1d1d, #ebebeb);
+  --ui-chart-1: light-dark(#026bb9, #307ec6);
+  --ui-chart-2: light-dark(#455c06, #61792f);
+  --ui-chart-3: light-dark(#00a295, #0ba99b);
+  --ui-chart-4: light-dark(#962f71, #99547c);
+  --ui-shadow-1: light-dark(0 1px 2px rgb(29 29 29 / 0.08), 0 1px 2px rgb(0 0 0 / 0.5));
+  --ui-shadow-2: light-dark(0 8px 24px rgb(29 29 29 / 0.16), 0 8px 24px rgb(0 0 0 / 0.6));
+}
+
+/* Warm paper */
+[data-set="warm-paper"] {
+  --ui-bg: light-dark(#f7f3eb, #181612);
+  --ui-surface: light-dark(#fdfbf5, #221f1b);
+  --ui-surface-sunken: light-dark(#ede9e1, #120f0b);
+  --ui-surface-raised: light-dark(#fffdf9, #2e2b26);
+  --ui-border: light-dark(#dcd7cb, #3b3730);
+  --ui-border-strong: light-dark(#817b6d, #898279);
+  --ui-text: light-dark(#241f11, #ede5db);
+  --ui-text-muted: light-dark(#585142, #bab3a9);
+  --ui-text-subtle: light-dark(#676152, #a69f96);
+  --ui-accent: light-dark(#133f76, #91bff0);
+  --ui-accent-hover: light-dark(#002d62, #a8d2ff);
+  --ui-on-accent: light-dark(#ffffff, #071727);
+  --ui-accent-text: light-dark(#1c4c8a, #9dc9f7);
+  --ui-accent-soft: light-dark(#d8e4f1, #273546);
+  --ui-success-text: light-dark(#1c6a42, #9ee1ab);
+  --ui-success-solid: light-dark(#2b774d, #9bdda8);
+  --ui-on-success: light-dark(#ffffff, #091d0e);
+  --ui-success-soft: light-dark(#e3f8e9, #102816);
+  --ui-success-border: light-dark(#508c68, #50855c);
+  --ui-warning-text: light-dark(#855608, #f3aa40);
+  --ui-warning-solid: light-dark(#f0a226, #f7ad44);
+  --ui-on-warning: light-dark(#231502, #231502);
+  --ui-warning-soft: light-dark(#ffe1bd, #37250d);
+  --ui-warning-border: light-dark(#ad710b, #a86d07);
+  --ui-danger-text: light-dark(#900519, #ea7974);
+  --ui-danger-solid: light-dark(#a01e26, #e57570);
+  --ui-on-danger: light-dark(#ffffff, #28100f);
+  --ui-danger-soft: light-dark(#ffd9d5, #491f1d);
+  --ui-danger-border: light-dark(#c65956, #ba5f5a);
+  --ui-focus: light-dark(#133f76, #a8d2ff);
+  --ui-scrim: light-dark(rgb(45 38 28 / 0.45), rgb(0 0 0 / 0.6));
+  --ui-accent-pressed: light-dark(#00204c, #83aedb);
+  --ui-info-text: light-dark(#1c4c8a, #9dc9f7);
+  --ui-info-solid: light-dark(#133f76, #91bff0);
+  --ui-on-info: light-dark(#ffffff, #071727);
+  --ui-info-soft: light-dark(#d8e4f1, #273546);
+  --ui-info-border: light-dark(#5b7dab, #6985a3);
+  --ui-selection: light-dark(#b8d8f7, #334f6d);
+  --ui-on-selection: light-dark(#241f11, #ede5db);
+  --ui-chart-1: light-dark(#026bb9, #307ec6);
+  --ui-chart-2: light-dark(#455c06, #61792f);
+  --ui-chart-3: light-dark(#00a295, #0ba99b);
+  --ui-chart-4: light-dark(#962f71, #99547c);
+  --ui-shadow-1: light-dark(0 1px 2px rgb(36 31 17 / 0.08), 0 1px 2px rgb(0 0 0 / 0.5));
+  --ui-shadow-2: light-dark(0 8px 24px rgb(36 31 17 / 0.16), 0 8px 24px rgb(0 0 0 / 0.6));
+}
+
+/* Fog and lamp */
+:where(:root),
+[data-set="fog-lamp"] {
+  --ui-bg: light-dark(#ebeff5, #171c24);
+  --ui-surface: light-dark(#f4f7fb, #21272f);
+  --ui-surface-sunken: light-dark(#d6dce4, #0f141c);
+  --ui-surface-raised: light-dark(#fbfdff, #2e353d);
+  --ui-border: light-dark(#c9d2dd, #353e4b);
+  --ui-border-strong: light-dark(#69727f, #8592a5);
+  --ui-text: light-dark(#131d2b, #eaeff5);
+  --ui-text-muted: light-dark(#3f4a5a, #c1c6cc);
+  --ui-text-subtle: light-dark(#4d5969, #acb0b6);
+  --ui-accent: light-dark(#1e2c3f, #e0e9f4);
+  --ui-accent-hover: light-dark(#2b3a4e, #eff6ff);
+  --ui-on-accent: light-dark(#ffffff, #11161e);
+  --ui-accent-text: light-dark(#1e2c3f, #dfe9f5);
+  --ui-accent-soft: light-dark(#c9d5e6, #354150);
+  --ui-success-text: light-dark(#036146, #99e0ba);
+  --ui-success-solid: light-dark(#25765a, #96ddb6);
+  --ui-on-success: light-dark(#ffffff, #051e12);
+  --ui-success-soft: light-dark(#e0f9ed, #0a281a);
+  --ui-success-border: light-dark(#43826a, #558f70);
+  --ui-warning-text: light-dark(#795200, #f2ab19);
+  --ui-warning-solid: light-dark(#fab117, #f9b227);
+  --ui-on-warning: light-dark(#221602, #221602);
+  --ui-warning-soft: light-dark(#fee4bc, #35260c);
+  --ui-warning-border: light-dark(#9c6e11, #ac7a13);
+  --ui-danger-text: light-dark(#910613, #f6847b);
+  --ui-danger-solid: light-dark(#a01e21, #e5756d);
+  --ui-on-danger: light-dark(#ffffff, #28100e);
+  --ui-danger-soft: light-dark(#fed9d4, #532825);
+  --ui-danger-border: light-dark(#c1554e, #c56961);
+  --ui-focus: light-dark(#121d2d, #eff6ff);
+  --ui-scrim: light-dark(rgb(20 30 38 / 0.5), rgb(0 0 0 / 0.6));
+  --ui-accent-pressed: light-dark(#374659, #d5dde8);
+  --ui-info-text: light-dark(#1e2c3f, #dfe9f5);
+  --ui-info-solid: light-dark(#1e2c3f, #e0e9f4);
+  --ui-on-info: light-dark(#ffffff, #11161e);
+  --ui-info-soft: light-dark(#c9d5e6, #354150);
+  --ui-info-border: light-dark(#63738a, #8592a3);
+  --ui-selection: light-dark(#afc6e5, #49596e);
+  --ui-on-selection: light-dark(#131d2b, #eaeff5);
+  --ui-chart-1: light-dark(#0460a5, #3c7ebe);
+  --ui-chart-2: light-dark(#455c06, #61792f);
+  --ui-chart-3: light-dark(#1c9480, #10aa92);
+  --ui-chart-4: light-dark(#793860, #b74e8f);
+  --ui-shadow-1: light-dark(0 1px 2px rgb(19 29 43 / 0.08), 0 1px 2px rgb(0 0 0 / 0.5));
+  --ui-shadow-2: light-dark(0 8px 24px rgb(19 29 43 / 0.16), 0 8px 24px rgb(0 0 0 / 0.6));
+}

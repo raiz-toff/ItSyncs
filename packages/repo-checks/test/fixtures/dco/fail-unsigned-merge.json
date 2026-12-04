@@ -1,0 +1,50 @@
+{
+  "description": "the hosting platform's default merge commit, which has no sign-off",
+  "range": "base..HEAD",
+  "ops": [
+    {
+      "op": "commit",
+      "name": "Ada Lovelace",
+      "email": "ada@example.test",
+      "message": "chore: root commit before the range"
+    },
+    {
+      "op": "tag",
+      "name": "base"
+    },
+    {
+      "op": "checkout",
+      "branch": "feature",
+      "create": true
+    },
+    {
+      "op": "commit",
+      "name": "Bob Builder",
+      "email": "bob@example.test",
+      "message": "feat: on feature\n\nSigned-off-by: Bob Builder <bob@example.test>"
+    },
+    {
+      "op": "checkout",
+      "branch": "main"
+    },
+    {
+      "op": "commit",
+      "name": "Ada Lovelace",
+      "email": "ada@example.test",
+      "message": "feat: on main\n\nSigned-off-by: Ada Lovelace <ada@example.test>"
+    },
+    {
+      "op": "merge",
+      "branch": "feature",
+      "name": "Ada Lovelace",
+      "email": "ada@example.test",
+      "message": "Merge branch feature"
+    }
+  ],
+  "violations": [
+    {
+      "rule": "D1",
+      "subject": "Merge branch feature"
+    }
+  ]
+}

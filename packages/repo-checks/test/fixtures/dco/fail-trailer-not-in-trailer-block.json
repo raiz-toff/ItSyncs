@@ -1,0 +1,28 @@
+{
+  "description": "a sign-off line in the middle of the message is not a trailer",
+  "range": "base..HEAD",
+  "ops": [
+    {
+      "op": "commit",
+      "name": "Ada Lovelace",
+      "email": "ada@example.test",
+      "message": "chore: root commit before the range"
+    },
+    {
+      "op": "tag",
+      "name": "base"
+    },
+    {
+      "op": "commit",
+      "name": "Ada Lovelace",
+      "email": "ada@example.test",
+      "message": "feat: middle\n\nSigned-off-by: Ada Lovelace <ada@example.test>\n\nClosing prose that follows the line."
+    }
+  ],
+  "violations": [
+    {
+      "rule": "D1",
+      "subject": "feat: middle"
+    }
+  ]
+}

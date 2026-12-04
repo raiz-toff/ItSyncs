@@ -1,0 +1,117 @@
+/*
+ * For the preview page and the tests only: four more sets of Obsidian's variables, invented, to see
+ * that the plugin fits a theme it does not know. High contrast, and a busy community theme with its
+ * own corners, sizes and accents. The plugin never loads this file.
+ */
+.theme-light.theme-contrast,
+.theme-dark.theme-contrast {
+  --border-width: 2px;
+  --radius-s: 0px;
+  --radius-m: 0px;
+  --button-radius: 0px;
+  --input-radius: 0px;
+}
+
+.theme-light.theme-contrast {
+  --background-primary: #ffffff;
+  --background-primary-alt: #ffffff;
+  --background-secondary: #ffffff;
+  --background-secondary-alt: #ffffff;
+  --background-modifier-border: #000000;
+  --background-modifier-border-hover: #000000;
+  --background-modifier-hover: #e4e4e4;
+  --background-modifier-form-field: #ffffff;
+  --text-normal: #000000;
+  --text-muted: #222222;
+  --text-accent: #0000c8;
+  --text-on-accent: #ffffff;
+  --text-success: #005c1f;
+  --text-warning: #8a4b00;
+  --text-error: #b00000;
+  --color-green: #005c1f;
+  --color-orange: #8a4b00;
+  --interactive-normal: #ffffff;
+  --interactive-accent: #0000c8;
+}
+
+.theme-dark.theme-contrast {
+  --background-primary: #000000;
+  --background-primary-alt: #000000;
+  --background-secondary: #000000;
+  --background-secondary-alt: #000000;
+  --background-modifier-border: #ffffff;
+  --background-modifier-border-hover: #ffffff;
+  --background-modifier-hover: #2c2c2c;
+  --background-modifier-form-field: #000000;
+  --text-normal: #ffffff;
+  --text-muted: #e4e4e4;
+  --text-accent: #ffe600;
+  --text-on-accent: #000000;
+  --text-success: #4dff88;
+  --text-warning: #ffc266;
+  --text-error: #ff8080;
+  --color-green: #4dff88;
+  --color-orange: #ffc266;
+  --interactive-normal: #000000;
+  --interactive-accent: #ffe600;
+}
+
+.theme-light.theme-busy,
+.theme-dark.theme-busy {
+  --border-width: 1px;
+  --radius-s: 10px;
+  --radius-m: 18px;
+  --button-radius: 999px;
+  --input-radius: 14px;
+  --modal-radius: 24px;
+  --font-ui-smaller: 13px;
+  --font-ui-small: 14px;
+  --font-ui-medium: 17px;
+  --font-ui-large: 23px;
+  --icon-stroke: 2.25px;
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.theme-light.theme-busy {
+  --background-primary: #fff8e7;
+  --background-primary-alt: #fdeed1;
+  --background-secondary: #ffeccc;
+  --background-secondary-alt: #ffe2b0;
+  --background-modifier-border: #e0a862;
+  --background-modifier-border-hover: #b9742a;
+  --background-modifier-hover: #ffd999;
+  --background-modifier-form-field: #fffdf7;
+  --text-normal: #3b2a1a;
+  --text-muted: #62462d;
+  --text-accent: #a01860;
+  --text-on-accent: #ffffff;
+  --text-success: #3a8f3a;
+  --text-warning: #d9480f;
+  --text-error: #d6336c;
+  --color-green: #3a8f3a;
+  --color-orange: #d9480f;
+  --interactive-normal: #fff4d9;
+  --interactive-accent: #a01860;
+}
+
+.theme-dark.theme-busy {
+  --background-primary: #1d1433;
+  --background-primary-alt: #261b45;
+  --background-secondary: #241a42;
+  --background-secondary-alt: #2f2258;
+  --background-modifier-border: #5b3fa8;
+  --background-modifier-border-hover: #8c63ff;
+  --background-modifier-hover: #3a2a6b;
+  --background-modifier-form-field: #150e26;
+  --text-normal: #f4e9ff;
+  --text-muted: #cdbaf0;
+  --text-accent: #ff79c6;
+  --text-on-accent: #ffffff;
+  --text-success: #50fa7b;
+  --text-warning: #ffb86c;
+  --text-error: #ff6e6e;
+  --color-green: #50fa7b;
+  --color-orange: #ffb86c;
+  --interactive-normal: #34265f;
+  --interactive-accent: #a3246f;
+}

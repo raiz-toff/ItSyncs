@@ -1,0 +1,40 @@
+{
+  "description": "only the unsigned commit is reported",
+  "range": "base..HEAD",
+  "ops": [
+    {
+      "op": "commit",
+      "name": "Ada Lovelace",
+      "email": "ada@example.test",
+      "message": "chore: root commit before the range"
+    },
+    {
+      "op": "tag",
+      "name": "base"
+    },
+    {
+      "op": "commit",
+      "name": "Ada Lovelace",
+      "email": "ada@example.test",
+      "message": "feat: one\n\nSigned-off-by: Ada Lovelace <ada@example.test>"
+    },
+    {
+      "op": "commit",
+      "name": "Ada Lovelace",
+      "email": "ada@example.test",
+      "message": "feat: two unsigned"
+    },
+    {
+      "op": "commit",
+      "name": "Ada Lovelace",
+      "email": "ada@example.test",
+      "message": "feat: three\n\nSigned-off-by: Ada Lovelace <ada@example.test>"
+    }
+  ],
+  "violations": [
+    {
+      "rule": "D1",
+      "subject": "feat: two unsigned"
+    }
+  ]
+}

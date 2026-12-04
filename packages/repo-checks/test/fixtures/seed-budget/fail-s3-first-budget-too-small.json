@@ -1,0 +1,15 @@
+{
+  "description": "the base has no budget file and the first budget is below 1,000",
+  "base": {
+    "docs/ORCHESTRATION-LOG.md": "# Orchestration log\n\n| O12 | Seed budget | Lowering it needs the owner's approval. |\n"
+  },
+  "head": {
+    "packages/sim-kernel/seed-budget.json": "{ \"seeds\": 999, \"lastChangedBy\": \"spec FR-113\" }\n",
+    "docs/ORCHESTRATION-LOG.md": "# Orchestration log\n\n| O12 | Seed budget | Lowering it needs the owner's approval. |\n"
+  },
+  "violations": [
+    {
+      "rule": "S3"
+    }
+  ]
+}

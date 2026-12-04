@@ -1,0 +1,40 @@
+{
+  "name": "itsyncs",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "engines": {
+    "node": ">=24.19.0 <25 || >=26.13.1 <27"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "lint": "biome ci . && node packages/repo-checks/dist/src/cli.js boundaries && node packages/repo-checks/dist/src/cli.js licences",
+    "typecheck": "tsc -b",
+    "test:unit": "node --enable-source-maps --test \"packages/protocol/dist/test/**/*.test.js\" \"packages/device-core/dist/test/**/*.test.js\" \"packages/sync-rules/dist/test/**/*.test.js\" \"packages/settings-sync-proof/dist/test/**/*.test.mjs\" \"packages/plugin/dist/test/**/*.test.js\" \"packages/plugin-store/dist/test/**/*.test.js\" \"packages/plugin-host/dist/test/**/*.test.js\" \"packages/plugin-host-e2e/dist/test/**/*.test.js\" \"packages/server-core/dist/test/**/*.test.js\" \"packages/server-store/dist/test/**/*.test.js\" \"packages/server-app/dist/test/**/*.test.js\" \"packages/plugin-e2e/dist/test/**/*.test.js\" \"packages/sim-kernel/dist/test/**/*.test.js\" \"packages/ui/dist/test/**/*.test.js\" \"packages/obsidian-host/dist/test/**/*.test.js\" \"packages/ui-admin/dist/test/**/*.test.js\" \"packages/admin-web/dist/test/**/*.test.js\" \"packages/repo-checks/dist/test/**/*.test.js\" \"packages/scenarios/dist/test-helper/**/*.test.js\" \"tools/i18n/*.test.mjs\"",
+    "test:scenarios": "node --enable-source-maps --test --test-reporter=junit --test-reporter-destination=packages/scenarios/dist/junit.xml \"packages/scenarios/dist/test/**/*.test.js\" && node packages/repo-checks/dist/src/cli.js trace --junit packages/scenarios/dist/junit.xml --slow-junit packages/scenarios/dist/junit-slow.xml",
+    "test:scenarios:slow": "node --enable-source-maps --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=packages/scenarios/dist/junit-slow.xml \"packages/scenarios/dist/test-slow/**/*.test.js\"",
+    "admin:build": "tsc -b && node packages/admin-web/dist/build/build.js",
+    "admin:demo": "npm run admin:build && node packages/admin-web/dist/build/serve.js demo 4173",
+    "admin:check": "npm run admin:build && node --enable-source-maps --test --test-concurrency=1 \"packages/admin-web/dist/browser/**/*.test.js\"",
+    "try": "node tools/try/build.mjs",
+    "i18n:check": "node tools/i18n/check.mjs",
+    "i18n:demo": "node tools/i18n/demo.mjs",
+    "plugin:build": "tsc -b && node packages/plugin/build.mjs",
+    "plugin:release": "tsc -b && node packages/plugin/release.mjs",
+    "ui:preview": "tsc -b && node packages/ui-admin/dist/preview/cli.js",
+    "sim": "node packages/sim-kernel/dist/src/cli.js run",
+    "sim:matrix": "node packages/sim-kernel/dist/src/cli.js matrix",
+    "sim:planted": "node packages/sim-kernel/dist/src/cli.js planted",
+    "sim:replay": "node packages/sim-kernel/dist/src/cli.js replay",
+    "sim:mutate": "node packages/sim-kernel/tools/mutate.mjs",
+    "check": "npm run build && npm run lint && node tools/i18n/check.mjs && node packages/repo-checks/dist/src/cli.js seed-budget --base main && node packages/repo-checks/dist/src/cli.js dco --range main..HEAD && npm run test:unit && npm run sim && npm run sim:matrix && npm run sim:planted && npm run test:scenarios",
+    "check:full": "npm run check && npm run test:scenarios:slow && node packages/repo-checks/dist/src/cli.js trace --junit packages/scenarios/dist/junit.xml --slow-junit packages/scenarios/dist/junit-slow.xml --require-all"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.8",
+    "@types/node": "24.19.2",
+    "typescript": "7.0.2"
+  }
+}

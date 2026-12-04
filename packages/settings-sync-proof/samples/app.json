@@ -1,0 +1,9 @@
+{
+  "alwaysUpdateLinks": true,
+  "readableLineLength": true,
+  "foldHeading": true,
+  "showLineNumber": false,
+  "strictLineBreaks": false,
+  "propertiesInDocument": "hidden",
+  "attachmentFolderPath": "Attachments"
+}

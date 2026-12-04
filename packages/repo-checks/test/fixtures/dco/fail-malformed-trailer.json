@@ -1,0 +1,28 @@
+{
+  "description": "a trailer with no email",
+  "range": "base..HEAD",
+  "ops": [
+    {
+      "op": "commit",
+      "name": "Ada Lovelace",
+      "email": "ada@example.test",
+      "message": "chore: root commit before the range"
+    },
+    {
+      "op": "tag",
+      "name": "base"
+    },
+    {
+      "op": "commit",
+      "name": "Ada Lovelace",
+      "email": "ada@example.test",
+      "message": "feat: malformed\n\nSigned-off-by: Ada Lovelace"
+    }
+  ],
+  "violations": [
+    {
+      "rule": "D1",
+      "subject": "feat: malformed"
+    }
+  ]
+}
