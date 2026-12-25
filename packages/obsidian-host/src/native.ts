@@ -72,6 +72,27 @@ function buttonOf(component: ButtonComponent, vm: ButtonVm, run: () => void): vo
   if (vm.off !== null) component.setDisabled(true).setTooltip(vm.off);
 }
 
+/** Groups dialog buttons into Setting rows that never clip off-screen on phones or narrow modals. */
+export function dialogButtonRows(
+  buttons: readonly ButtonVm[],
+  isMobile: boolean,
+): readonly (readonly ButtonVm[])[] {
+  // What removes something has a row of its own, away from the way out.
+  const rows: ButtonVm[][] = buttons.filter((b) => b.style === "danger").map((vm) => [vm]);
+  const rest = buttons.filter((b) => b.style !== "danger");
+  if (rest.length === 0) return rows;
+  // On a phone, Obsidian's `.setting-item-control` does not wrap, so each action has its own row.
+  if (isMobile) {
+    for (const vm of rest) rows.push([vm]);
+    return rows;
+  }
+  const main = rest.filter((b) => b.style !== "link");
+  const links = rest.filter((b) => b.style === "link");
+  for (let i = 0; i < main.length; i += 2) rows.push(main.slice(i, i + 2));
+  for (const link of links) rows.push([link]);
+  return rows;
+}
+
 class OpenDialog implements NativeOpen {
   readonly #options: HostOptions;
   readonly #modal: Modal;
@@ -121,24 +142,24 @@ class OpenDialog implements NativeOpen {
     titleEl.textContent = this.#dialog.title;
     for (const block of this.#dialog.blocks) this.#block(block);
     const { buttons, focus } = this.#dialog;
-    // What removes something has a row of its own, away from the way out.
-    for (const vm of buttons.filter((b) => b.style === "danger")) {
-      new api.Setting(contentEl).addButton((b) => buttonOf(b, vm, () => this.#act(vm)));
-    }
-    const rest = buttons.filter((b) => b.style !== "danger");
-    if (rest.length === 0) return;
-    const row = new api.Setting(contentEl);
-    // A phone has no tooltip, so why a button is off stands beside it as text.
-    const why = [...new Set(rest.flatMap((vm) => (vm.off === null ? [] : [vm.off])))];
-    if (why.length > 0) row.setDesc(why.join(" "));
-    for (const vm of rest) {
-      row.addButton((b) => {
-        buttonOf(b, vm, () => this.#act(vm));
-        if (vm !== buttons[focus]) return;
-        b.buttonEl.focus();
-        // Obsidian puts the focus on the dialog itself once it has opened.
-        this.#options.frame(() => b.buttonEl.focus());
-      });
+    for (const group of dialogButtonRows(buttons, api.Platform.isMobile)) {
+      const row = new api.Setting(contentEl);
+      // A phone has no tooltip, so why a button is off stands beside it as text.
+      const why = [
+        ...new Set(
+          group.flatMap((vm) => (vm.style === "danger" || vm.off === null ? [] : [vm.off])),
+        ),
+      ];
+      if (why.length > 0) row.setDesc(why.join(" "));
+      for (const vm of group) {
+        row.addButton((b) => {
+          buttonOf(b, vm, () => this.#act(vm));
+          if (vm !== buttons[focus]) return;
+          b.buttonEl.focus();
+          // Obsidian puts the focus on the dialog itself once it has opened.
+          this.#options.frame(() => b.buttonEl.focus());
+        });
+      }
     }
   }
 

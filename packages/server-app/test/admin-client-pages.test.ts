@@ -123,10 +123,17 @@ test("the page lists deleted files, restores many in turns, and is told what cam
   const { client, asked } = await page(app);
   // The save-codes step is another screen's. What the page reads and sends is the same.
   assert.ok(["ready", "save-codes"].includes(client.getSnapshot().phase));
-  for (const kind of ["storage", "deleted-files", "keep-conflict"]) {
+  for (const kind of [
+    "storage",
+    "deleted-files",
+    "keep-conflict",
+    "create-vault",
+    "rename-vault",
+    "server-address",
+  ]) {
     assert.equal(client.offers(kind), true, kind);
   }
-  for (const kind of ["backup-now", "export-vault", "create-vault"]) {
+  for (const kind of ["backup-now", "export-vault"]) {
     assert.equal(client.offers(kind), false, kind);
   }
   assert.deepEqual(await client.act({ kind: "backup-now" }), {

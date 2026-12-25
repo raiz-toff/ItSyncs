@@ -43,12 +43,15 @@ import {
   type IntentResult,
   type MissingItem,
   type MissingItemChoice,
+  type OperationId,
+  type QueueItem,
   type SafeCount,
   toCounter,
   toSafeCount,
   type VaultIntent,
   type VaultPath,
 } from "@obsidockd/protocol";
+import { withWork, workOf } from "./cold-start/common.js";
 import { chooseAllHeld } from "./cold-start/held-items.js";
 import {
   bindingOf,
@@ -68,10 +71,12 @@ import {
 } from "./core.js";
 import type { PlannedDeviceEffect } from "./effects.js";
 import type { UserChoice } from "./inputs.js";
+import { filterLine } from "./list.js";
 import { Draft } from "./mirror.js";
+import { localPathOfCreate } from "./queue/base-resolution.js";
 import { isPathRefusalItem, keptCopyAt } from "./queue/record.js";
 import type { DeviceState, HeldChoice, HeldRemovalJob, PendingEvent } from "./state.js";
-import { blockedOf, exclusionOf, hasMissingItem, heldAt, missingOf } from "./tables.js";
+import { blockedOf, exclusionOf, hasMissingItem, heldAt, missingOf, queuedItem } from "./tables.js";
 
 function heldChoices(state: DeviceState): readonly HeldChoice[] {
   return state.work.heldChoices ?? [];
@@ -89,6 +94,12 @@ function mustWait(state: DeviceState): boolean {
 /** A `user-choice` input, in a phase that can act on it. */
 export function onUserChoice(state: DeviceState, choice: UserChoice): DeviceState {
   if (typeof choice !== "object" || choice === null) return ignored(state, "malformed-input");
+  if (choice.item === "excluded-folder") {
+    if (choice.choice !== "drop-unsent" || typeof choice.folder !== "string") {
+      return ignored(state, "malformed-input");
+    }
+    return changeWork(state, { deferredChoices: [...(state.work.deferredChoices ?? []), choice] });
+  }
   // `keep` is always available and changes nothing (FR-134).
   if (choice.choice === "keep") return state;
   if (state.store === null) return ignored(state, "not-ready");
@@ -96,6 +107,26 @@ export function onUserChoice(state: DeviceState, choice: UserChoice): DeviceStat
     return changeWork(state, { deferredChoices: [...(state.work.deferredChoices ?? []), choice] });
   }
   return carryOutChoice(state, choice);
+}
+
+/** True when an `excluded-folder` choice is waiting for an idle lane (running or cold-start). */
+export function hasExcludedFolderChoices(state: DeviceState): boolean {
+  return (
+    state.store !== null &&
+    (state.work.deferredChoices ?? []).some((choice) => choice.item === "excluded-folder")
+  );
+}
+
+/** Carries out waiting `excluded-folder` choices, one commit at a time. */
+export function runExcludedFolderChoices(state: DeviceState): DeviceState {
+  const choices = state.work.deferredChoices ?? [];
+  const index = choices.findIndex((choice) => choice.item === "excluded-folder");
+  if (index < 0) return state;
+  const choice = choices[index];
+  if (choice === undefined || choice.item !== "excluded-folder") return state;
+  const remaining = [...choices.slice(0, index), ...choices.slice(index + 1)];
+  const next = changeWork(state, { deferredChoices: remaining });
+  return dropUnsentInFolder(next, choice.folder);
 }
 
 /**
@@ -135,9 +166,158 @@ function carryOutChoice(state: DeviceState, choice: UserChoice): DeviceState {
         : ignored(state, "malformed-input");
     case "all-held":
       return chooseAllHeld(state, choice.choice, chooseRemoval);
+    case "excluded-folder":
+      return choice.choice === "drop-unsent"
+        ? dropUnsentInFolder(state, choice.folder)
+        : ignored(state, "malformed-input");
     default:
       return ignored(state, "malformed-input");
   }
+}
+
+function queueItemPath(store: DeviceStoreSnapshot, item: QueueItem): VaultPath | null {
+  const target = item.target;
+  if (target.kind === "path") return localPathOfCreate(store.queue, item) ?? target.path;
+  if (target.kind === "file") {
+    const frozen = store.state.coldStart?.frozenOffers.find(
+      (o) => o.hash === item.contentHash || o.hash === item.deviceVersionHash,
+    );
+    return bindingOf(store, target.file)?.path ?? item.lastPath ?? frozen?.path ?? null;
+  }
+  if (target.kind === "queued") {
+    const create = queuedItem(store.queue, target.operationId);
+    return create === undefined ? null : (localPathOfCreate(store.queue, create) ?? null);
+  }
+  return null;
+}
+
+/**
+ * Drops unsent content operations, frozen reconcile offers, waiting create/modify events, and
+ * orphaned upload hashes targeting paths inside `folder`. Never touches local files on disk or an
+ * operation already on the wire (`store.state.outstanding`).
+ */
+function dropUnsentInFolder(state: DeviceState, folder: VaultPath): DeviceState {
+  const store = storeOf(state);
+  const { paths } = state.settings;
+  const inFolder = (at: VaultPath): boolean =>
+    paths.sameKey(folder, at) || paths.isAncestor(folder, at);
+  // Protect operations of a request currently on the wire in this live runtime (`state.awaiting`).
+  // When paused/offline/restarted (`state.awaiting === null`), dropping an operation from a stored
+  // unacknowledged push batch clears `outstanding` so remaining items send under a fresh key.
+  const onWire =
+    state.awaiting !== null
+      ? new Set(store.state.outstanding?.operationIds ?? [])
+      : new Set<string>();
+  const draft = new Draft(store);
+  const droppedOps = new Set<string>();
+  const droppedHashes = new Set<ContentHash>();
+
+  for (const item of store.queue) {
+    if (onWire.has(item.operationId)) continue;
+    if (
+      item.kind !== "create" &&
+      item.kind !== "edit" &&
+      item.kind !== "merge" &&
+      item.kind !== "conflict-copy"
+    ) {
+      continue;
+    }
+    const at = queueItemPath(store, item);
+    if (at === null || !inFolder(at)) continue;
+    droppedOps.add(item.operationId);
+    draft.removeItem(item.operationId);
+    if (item.contentHash !== null) droppedHashes.add(item.contentHash);
+    if (item.deviceVersionHash !== null) droppedHashes.add(item.deviceVersionHash);
+  }
+  // Also drop dependent items whose target `queued` create was just dropped.
+  for (const item of store.queue) {
+    if (droppedOps.has(item.operationId) || onWire.has(item.operationId)) continue;
+    if (item.target.kind === "queued" && droppedOps.has(item.target.operationId)) {
+      droppedOps.add(item.operationId);
+      draft.removeItem(item.operationId);
+      if (item.contentHash !== null) droppedHashes.add(item.contentHash);
+      if (item.deviceVersionHash !== null) droppedHashes.add(item.deviceVersionHash);
+    }
+  }
+
+  const prevOutstanding = store.state.outstanding;
+  const resetStartOps: OperationId[] = [];
+  if (
+    prevOutstanding !== null &&
+    state.awaiting === null &&
+    prevOutstanding.operationIds.some((id) => droppedOps.has(id))
+  ) {
+    for (const id of prevOutstanding.operationIds) {
+      if (droppedOps.has(id)) continue;
+      const kept = store.queue.find((q) => q.operationId === id);
+      if (kept !== undefined && kept.status === "sent") {
+        draft.putItem({ ...kept, status: "recorded" });
+      }
+      resetStartOps.push(id);
+    }
+    draft.setState({ ...draft.state, outstanding: null });
+  }
+
+  let next = state;
+  const cold = draft.state.coldStart;
+  if (cold !== null) {
+    const keptFrozen = cold.frozenOffers.filter((offer) => {
+      if (onWire.has(offer.operationId) || !inFolder(offer.path)) return true;
+      droppedHashes.add(offer.hash);
+      return false;
+    });
+    if (keptFrozen.length !== cold.frozenOffers.length) {
+      draft.setState({ ...draft.state, coldStart: { ...cold, frozenOffers: keptFrozen } });
+    }
+  }
+
+  if (next.phase.kind === "cold-start") {
+    const rw = workOf(next);
+    const candidates = filterLine(rw.candidates, (at) => !inFolder(at));
+    const parked = rw.parked?.filter((offer) => !inFolder(offer.path));
+    const dropCurrentOffer =
+      rw.offer !== null && inFolder(rw.offer.path) && !onWire.has(rw.offer.operationId);
+    if (dropCurrentOffer && rw.offer !== null) droppedHashes.add(rw.offer.hash);
+    next = withWork(next, {
+      candidates,
+      ...(parked === undefined ? {} : { parked }),
+      ...(dropCurrentOffer ? { offer: null } : {}),
+    });
+  }
+
+  for (const hash of droppedHashes) draft.dropStagedIfUnused(hash);
+
+  const stillNeeded = new Set<ContentHash>();
+  for (const item of draft.queue()) {
+    if (item.contentHash !== null) stillNeeded.add(item.contentHash);
+    if (item.deviceVersionHash !== null) stillNeeded.add(item.deviceVersionHash);
+  }
+  for (const offer of draft.state.coldStart?.frozenOffers ?? []) stillNeeded.add(offer.hash);
+  if (next.phase.kind === "cold-start" && workOf(next).offer !== null) {
+    stillNeeded.add((workOf(next).offer as { readonly hash: ContentHash }).hash);
+  }
+
+  const uploads = next.work.uploads.filter(
+    (hash) => !droppedHashes.has(hash) || stillNeeded.has(hash),
+  );
+  const startOpsSet = new Set(next.work.startOps.filter((id) => !droppedOps.has(id)));
+  for (const id of resetStartOps) startOpsSet.add(id);
+  const startOps = [...startOpsSet];
+  const keepEvent = (event: PendingEvent): boolean =>
+    (event.kind !== "create" && event.kind !== "modify") || !inFolder(event.path);
+  const events = next.events.filter(keepEvent);
+  const receivedBefore = next.capabilities.receivedBefore?.filter((e) => events.includes(e));
+  next = {
+    ...changeWork(next, {
+      uploads,
+      startOps,
+      ...(uploads.length === 0 ? { uploadWaiting: false } : {}),
+    }),
+    events,
+    capabilities:
+      receivedBefore === undefined ? next.capabilities : { ...next.capabilities, receivedBefore },
+  };
+  return runEffects(next, commitEffect(draft.transaction()));
 }
 
 /** The user sends the local copy of a deleted file after all: its path is read as a new file's. */

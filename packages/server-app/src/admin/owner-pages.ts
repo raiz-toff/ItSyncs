@@ -242,12 +242,13 @@ export interface DataHook {
 }
 
 /** What the page may ask for beyond the first lists. The page shows no button for another. */
-export function offersOf(data: DataHook | null): readonly string[] {
+export function offersOf(data: DataHook | null, canManage = true): readonly string[] {
   return [
     "storage",
     "deleted-files",
     "keep-server",
     "keep-copy",
+    ...(canManage ? ["create-vault", "rename-vault", "server-address"] : []),
     ...(data === null ? [] : ["backup-now", "export-vault"]),
   ];
 }

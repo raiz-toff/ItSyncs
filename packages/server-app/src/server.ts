@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
-import { defaultVersionRegistry, type MergePolicy } from "@obsidockd/protocol";
+import { defaultVersionRegistry, type MergePolicy, type VaultId } from "@obsidockd/protocol";
 import type {
   DeleteGuardPort,
   ServerInput,
@@ -14,7 +14,7 @@ import { AdminApi } from "./admin/api.js";
 import type { DataHook } from "./admin/owner-pages.js";
 import type { ScryptCost } from "./admin/passwords.js";
 import { WebFiles } from "./admin/web-files.js";
-import type { AppConfig } from "./config.js";
+import { type AppConfig, basePathOf, isVaultName } from "./config.js";
 import { ControlServer } from "./control.js";
 import { adminDataOf } from "./data-safety.js";
 import { type Delivered, type DriverPorts, ServerDriver } from "./driver.js";
@@ -85,6 +85,8 @@ export class App {
   /** Null: this server has no admin page, so nobody could be told about a newer version. */
   readonly updates: UpdateCheck | null;
   readonly #options: AppOptions;
+  readonly #liveConfig: AppConfig;
+  readonly #openedVaults = new Set<VaultId>();
   readonly #waitsForAdmin: () => boolean;
   readonly #control: ControlServer;
   readonly #http: http.Server;
@@ -191,12 +193,79 @@ export class App {
       ...(options.queueLimit === undefined ? {} : { queueLimit: options.queueLimit }),
     });
     const driver = (): ServerDriver => this.driver;
+    const adminRecords = storage.admin?.records ?? null;
+    const effectiveStore = group === null ? ports.store : group.ports(ports).store;
+    for (const vault of config.vaults) this.#openedVaults.add(vault);
+    for (const created of adminRecords?.createdVaults() ?? []) {
+      if (isVaultName(created)) this.#openedVaults.add(created);
+    }
+    const isVaultUntouched = (vault: VaultId): boolean => {
+      const hasDevice = storage.tokens.list().some((row) => row.vault === vault && !row.removed);
+      if (hasDevice) return false;
+      const summary = storage.overview?.summary(vault);
+      if (summary !== undefined) {
+        return summary.files === 0 && summary.revisions === 0 && summary.pendingPlainChanges === 0;
+      }
+      return true;
+    };
+    const activeVaults = (): readonly VaultId[] => {
+      const out: VaultId[] = [];
+      const retired =
+        config.vaultsExplicit === true ? null : (adminRecords?.retiredDefaultVault() ?? null);
+      const add = (vault: VaultId): void => {
+        if (retired === vault && vault === "notes" && isVaultUntouched(vault)) return;
+        if (!out.includes(vault)) out.push(vault);
+      };
+      for (const vault of config.vaults) add(vault);
+      for (const vault of this.#openedVaults) add(vault);
+      for (const created of adminRecords?.createdVaults() ?? []) {
+        if (isVaultName(created) && this.#openedVaults.has(created)) add(created);
+      }
+      return out.length === 0 ? config.vaults : out;
+    };
+    const effectivePublicUrl = (): string | null => {
+      const saved = adminRecords?.publicUrl() ?? null;
+      return saved ?? config.publicUrl;
+    };
+    const liveConfig: AppConfig = Object.defineProperties(
+      { ...config },
+      {
+        vaults: { get: activeVaults, enumerable: true },
+        publicUrl: { get: effectivePublicUrl, enumerable: true },
+        basePath: {
+          get: () => {
+            const url = effectivePublicUrl();
+            if (url === null) return "/";
+            try {
+              return basePathOf(url);
+            } catch {
+              return config.basePath;
+            }
+          },
+          enumerable: true,
+        },
+      },
+    );
+    this.#liveConfig = liveConfig;
+    const openVault = async (vault: VaultId): Promise<boolean> => {
+      const done = await this.driver.whenIdle(async () => {
+        await openVaults(effectiveStore, [vault]);
+        return true;
+      });
+      if (done !== true) return false;
+      this.#openedVaults.add(vault);
+      this.driver.noteVault(vault);
+      storage.admin?.journal.search(vault, "", null, 1).catch((cause: unknown) => {
+        log.error("search-index-failed", errorFields(cause));
+      });
+      return true;
+    };
     // Constitution, Principle IX: until there is an admin, nothing but the first start.
     this.#waitsForAdmin = () =>
       this.admin !== null && !config.withoutAdmin && !this.admin.hasAdmin();
     const waitsForAdmin = this.#waitsForAdmin;
     const calls = new OwnerCalls({
-      config,
+      config: liveConfig,
       driver,
       tokens: storage.tokens,
       codes: this.codes,
@@ -224,7 +293,7 @@ export class App {
       storage.admin === null || storage.overview === null
         ? null
         : new AdminApi({
-            config,
+            config: liveConfig,
             driver,
             tokens: storage.tokens,
             codes: this.codes,
@@ -235,6 +304,9 @@ export class App {
             version: versionOf(),
             log,
             nowMs,
+            openVault,
+            allVaultIds: () => new Set<string>([...this.#openedVaults, ...config.vaults]),
+            isVaultUntouched,
             onReset: (cause) => alerts.alert({ kind: "password-reset", cause }),
             onAuthenticator: (change) => alerts.alert(change),
             onPasskey: (change) => alerts.alert(change),
@@ -252,7 +324,7 @@ export class App {
     const web = offered ? WebFiles.read(config.webDir) : null;
     if (offered && web === null) log.warn("admin-page-missing");
     this.edge = new HttpEdge({
-      config,
+      config: liveConfig,
       chunkSize,
       driver,
       tokens: storage.tokens,
@@ -286,7 +358,7 @@ export class App {
       ...(options.pingIntervalMs === undefined ? {} : { pingIntervalMs: options.pingIntervalMs }),
     });
     this.#control = new ControlServer({
-      config,
+      config: liveConfig,
       driver,
       tokens: storage.tokens,
       calls,
@@ -332,7 +404,7 @@ export class App {
     });
     const onRequest = (request: http.IncomingMessage, response: http.ServerResponse): void => {
       response.on("error", () => {});
-      request.url = withoutBase(request.url ?? "", config.basePath);
+      request.url = withoutBase(request.url ?? "", liveConfig.basePath);
       this.edge.handle(request, response).catch((cause: unknown) => {
         log.error("request-failed", errorFields(cause));
         refuse(request, response, 500, "internal").catch(() => response.destroy());
@@ -342,14 +414,15 @@ export class App {
     // The edge tells a client that waits for leave to send its body when it may.
     this.#http.on("checkContinue", onRequest);
     this.#http.on("upgrade", (request, socket, head) => {
-      request.url = withoutBase(request.url ?? "", config.basePath);
+      request.url = withoutBase(request.url ?? "", liveConfig.basePath);
       this.live.upgrade(request, socket, head);
     });
   }
 
   /** What was found, once the disk is checked and the server serves or holds sync. */
   #sayPhase(phase: ServerPhase): void {
-    const { config, storage, log } = this.#options;
+    const { storage, log } = this.#options;
+    const config = this.#liveConfig;
     if (phase.kind === "held") log.error("sync-held", { result: phase.reason });
     if (phase.kind === "held" || phase.kind === "serving") this.#nowSettled();
     if (phase.kind !== "serving") return;
@@ -443,7 +516,10 @@ export class App {
   /** Starts the machine, then listens. Resolves with the port in use. */
   async start(): Promise<number> {
     const { config, storage, log } = this.#options;
-    await openVaults(storage.store, config.vaults);
+    const boot = await storage.store.loadBoot();
+    for (const v of boot.vaults) this.#openedVaults.add(v.vaultId);
+    const toOpen = [...new Set<VaultId>([...config.vaults, ...this.#openedVaults])];
+    await openVaults(storage.store, toOpen);
     this.driver.start();
     if ((storage.names?.waiting().length ?? 0) > 0) {
       // No device is let in before the files that share a name are apart again.

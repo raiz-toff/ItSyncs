@@ -114,6 +114,9 @@ const SERVER_SAYS: readonly string[] = [
   "keep-conflict",
   "backup-now",
   "export-vault",
+  "create-vault",
+  "rename-vault",
+  "server-address",
 ];
 
 /** The server's answers come in pages. More than this many are not asked for. */
@@ -156,7 +159,16 @@ const KIND_OF: Readonly<Record<string, "phone" | "desktop">> = {
   ios: "phone",
 };
 
-function deviceOf(row: Json): DeviceFacts | null {
+function vaultNameMap(status: Json): ReadonlyMap<string, string> {
+  const raw = isJson(status.vaultNames) ? status.vaultNames : {};
+  const out = new Map<string, string>();
+  for (const [id, name] of Object.entries(raw)) {
+    if (typeof name === "string" && name.trim() !== "") out.set(id, name);
+  }
+  return out;
+}
+
+function deviceOf(row: Json, vaultNames: ReadonlyMap<string, string>): DeviceFacts | null {
   const device = text(row.device);
   if (device === null || row.removed === true) return null;
   const vault = text(row.vault) ?? "";
@@ -188,7 +200,7 @@ function deviceOf(row: Json): DeviceFacts | null {
       oneOf(["phone", "tablet", "laptop", "desktop"] as const, row.platform) ??
       KIND_OF[text(row.platform) ?? ""] ??
       null,
-    vaultName: vault,
+    vaultName: vaultNames.get(vault) ?? vault,
     connectedAt: num(row.pairedAtMs),
     suspended: typeof row.suspended === "boolean" ? row.suspended : null,
     platform: text(row.platform),
@@ -199,46 +211,57 @@ function deviceOf(row: Json): DeviceFacts | null {
   };
 }
 
-function holdOf(row: Json, names: ReadonlyMap<string, string | null>): DeleteHoldFacts | null {
+function holdOf(
+  row: Json,
+  names: ReadonlyMap<string, string | null>,
+  vaultNames: ReadonlyMap<string, string>,
+): DeleteHoldFacts | null {
   const holdId = text(row.holdId) ?? text(row.id);
   const state = oneOf(DELETE_HOLD_STATES, row.state);
   if (holdId === null || state === null) return null;
   const deviceId = text(row.deviceId) ?? "";
+  const vaultId = text(row.vaultId) ?? "";
   return {
     holdId,
     state,
     deviceId,
     deviceName: names.get(deviceId) ?? null,
-    vaultName: text(row.vaultId) ?? "",
+    vaultName: vaultNames.get(vaultId) ?? vaultId,
     path: text(row.path),
     askedAt: null,
   };
 }
 
-function findingOf(row: Json): FindingFacts | null {
+function findingOf(row: Json, vaultNames: ReadonlyMap<string, string>): FindingFacts | null {
   const findingId = text(row.findingId) ?? text(row.id);
   const category = oneOf(FINDING_CATEGORIES, row.category);
   const state = oneOf(FINDING_STATES, row.state);
   if (findingId === null || category === null || state === null) return null;
+  const vaultId = text(row.vaultId) ?? "";
   return {
     findingId,
     category,
     state,
     path: text(row.path) ?? "a file whose name was not found",
-    vaultName: text(row.vaultId) ?? "",
+    vaultName: vaultNames.get(vaultId) ?? vaultId,
     unavailableReason: text(row.unavailableReason),
     foundAt: num(row.foundAt) ?? Date.now(),
   };
 }
 
-function alertOf(row: Json, names: ReadonlyMap<string, string | null>): AlertFacts | null {
+function alertOf(
+  row: Json,
+  names: ReadonlyMap<string, string | null>,
+  vaultNames: ReadonlyMap<string, string>,
+): AlertFacts | null {
   const at = text(row.at);
   const id = row.id;
   if (at === null || (typeof id !== "string" && typeof id !== "number")) return null;
+  const vaultId = text(row.vault);
   return {
     id: String(id),
     kind: text(row.kind) ?? "",
-    vaultName: text(row.vault),
+    vaultName: vaultId === null ? null : (vaultNames.get(vaultId) ?? vaultId),
     deviceName: names.get(text(row.device) ?? "") ?? null,
     path: text(row.path),
     cause: text(row.cause),
@@ -252,26 +275,28 @@ function vaultsOf(
   status: Json,
   devices: readonly DeviceFacts[],
   holds: readonly DeleteHoldFacts[],
+  vaultNames: ReadonlyMap<string, string>,
 ): VaultFacts[] {
   const contents = list(status.contents);
-  const names = Array.isArray(status.vaults)
+  const ids = Array.isArray(status.vaults)
     ? status.vaults.filter((v) => typeof v === "string")
     : [];
-  return names.map((name) => {
-    const summary = contents.find((c) => c.vault === name) ?? {};
+  return ids.map((id) => {
+    const summary = contents.find((c) => c.vault === id) ?? {};
+    const displayName = vaultNames.get(id) ?? id;
     return {
-      id: name,
-      name,
+      id,
+      name: displayName,
       files: num(summary.files),
       bytesUsed: num(summary.contentBytes),
       bytesLimit: null,
       historyDays: null,
       lastChangeAt: num(summary.lastChangeAt),
       closed: (num(summary.pendingPlainChanges) ?? 0) > 0,
-      devices: devices.filter((d) => d.state.vault === name).length,
-      devicesBehind: devices.filter((d) => d.state.vault === name && d.state.flags.length > 0)
+      devices: devices.filter((d) => d.state.vault === id).length,
+      devicesBehind: devices.filter((d) => d.state.vault === id && d.state.flags.length > 0).length,
+      deletesWaiting: holds.filter((h) => h.vaultName === displayName && h.state === "pending")
         .length,
-      deletesWaiting: holds.filter((h) => h.vaultName === name && h.state === "pending").length,
     };
   });
 }
@@ -287,13 +312,14 @@ function checksOf(status: Json): HealthCheckFacts[] {
   });
 }
 
-function conflictOf(row: Json): ConflictFacts | null {
+function conflictOf(row: Json, vaultNames: ReadonlyMap<string, string>): ConflictFacts | null {
   const [id, path, copyPath] = [text(row.id), text(row.path), text(row.copyPath)];
   // Without the first file there is nothing to choose between.
   if (id === null || path === null || copyPath === null) return null;
+  const vaultId = text(row.vault) ?? "";
   return {
     id,
-    vaultName: text(row.vault) ?? "",
+    vaultName: vaultNames.get(vaultId) ?? vaultId,
     path,
     copyPath,
     deviceName: text(row.deviceName),
@@ -302,12 +328,13 @@ function conflictOf(row: Json): ConflictFacts | null {
   };
 }
 
-function undoPointOf(row: Json): UndoPointFacts | null {
+function undoPointOf(row: Json, vaultNames: ReadonlyMap<string, string>): UndoPointFacts | null {
   const [id, madeAt] = [text(row.id), num(row.madeAt)];
   if (id === null || madeAt === null) return null;
+  const vaultId = text(row.vault) ?? "";
   return {
     id,
-    vaultName: text(row.vault) ?? "",
+    vaultName: vaultNames.get(vaultId) ?? vaultId,
     restoredTo: num(row.restoredTo) ?? madeAt,
     madeAt,
     // The server says that a restore runs, and does not count its files: a total of 0 says so.
@@ -453,6 +480,7 @@ function settingsOf(row: Json): SettingFacts {
   return {
     version: text(row.version),
     address: text(row.address),
+    vaultsExplicit: row.vaultsExplicit === true,
     https:
       row.https === true ? "Yes" : row.https === false ? "No, opened on the server itself" : null,
     historyDays: num(row.historyDays),
@@ -518,12 +546,13 @@ export function factsOf(
   attention: Json,
   more: MoreAnswers = NO_MORE,
 ): AdminFacts {
+  const vaultNames = vaultNameMap(status);
   const devices = list(devicesAnswer.devices)
-    .map(deviceOf)
+    .map((d) => deviceOf(d, vaultNames))
     .filter((d) => d !== null);
   const names = new Map(devices.map((d) => [d.state.device, d.name]));
   const holds = list(attention.holds)
-    .map((h) => holdOf(h, names))
+    .map((h) => holdOf(h, names, vaultNames))
     .filter((h) => h !== null);
   const reason = oneOf(HOLD_REASONS, status.hold);
   const phase = oneOf(["starting", "held", "serving"] as const, status.phase) ?? "starting";
@@ -533,15 +562,15 @@ export function factsOf(
     phase,
     hold: reason === null ? null : { reason, startedAt: num(status.holdStartedAt) ?? 0 },
     devicesWait: status.devicesSuspended === true,
-    vaults: vaultsOf(status, devices, holds),
+    vaults: vaultsOf(status, devices, holds, vaultNames),
     devices,
     alerts: list(attention.alerts)
-      .map((a) => alertOf(a, names))
+      .map((a) => alertOf(a, names, vaultNames))
       .filter((a) => a !== null),
     holds,
     holdWork: {},
     findings: list(attention.findings)
-      .map(findingOf)
+      .map((f) => findingOf(f, vaultNames))
       .filter((f) => f !== null),
     checks: checksOf(status),
     severalUsers: false,
@@ -549,8 +578,12 @@ export function factsOf(
   return {
     server,
     deviceStateKnown: "next" in devicesAnswer,
-    conflicts: more.conflicts === null ? null : known(more.conflicts.map(conflictOf)),
-    undoPoints: more.undoPoints === null ? null : known(more.undoPoints.map(undoPointOf)),
+    conflicts:
+      more.conflicts === null ? null : known(more.conflicts.map((c) => conflictOf(c, vaultNames))),
+    undoPoints:
+      more.undoPoints === null
+        ? null
+        : known(more.undoPoints.map((u) => undoPointOf(u, vaultNames))),
     activity: more.activity === null ? null : known(more.activity.map(activityOf)),
     backup: null,
     disk: diskOf(status.disk),
@@ -860,6 +893,13 @@ export class HttpAdminClient implements AdminClient {
         return this.#post("remove-device", { device: command.target });
       case "rename-device":
         return this.#post("rename-device", { device: command.target, name: command.name });
+      case "create-vault":
+        return this.#post("create-vault", {
+          name: command.name,
+          ...(command.firstStart === true ? { firstStart: true } : {}),
+        });
+      case "rename-vault":
+        return this.#post("rename-vault", { vault: command.target, name: command.name });
       case "dismiss-alert":
       case "bring-alert-back":
         return this.#post(command.kind, { id: Number(command.target) });
@@ -1018,15 +1058,26 @@ export class HttpAdminClient implements AdminClient {
    */
   async selfTest(address: string): Promise<Read<SelfTest>> {
     const here = new URL(this.#base);
-    const there = URL.canParse(address) ? new URL(address) : null;
+    const trimmed = address.trim();
+    const candidate =
+      trimmed === "" || /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    const there = URL.canParse(candidate) ? new URL(candidate) : null;
     const notReached = (cause: string): Read<SelfTest> => ({
       kind: "ok",
       value: { reached: false, cause },
     });
     if (there === null) return notReached("That is no address. It starts with https.");
+    if (
+      there.protocol !== "https:" &&
+      !["localhost", "127.0.0.1", "[::1]"].includes(there.hostname)
+    ) {
+      return notReached(
+        'This address starts with "http". Devices need an address that starts with https.',
+      );
+    }
     if (there.origin !== here.origin) {
       return notReached(
-        `This page was opened at ${here.origin}. Open it at ${there.origin} and go on there: if the page shows up, the address works.`,
+        `This page was opened at ${here.origin}. Open ${there.origin} in your browser to test it directly, or save the address below.`,
       );
     }
     try {
@@ -1235,12 +1286,24 @@ export class HttpAdminClient implements AdminClient {
     return problem === null ? { kind: "no-answer" } : { kind: "problem", problem };
   }
 
-  async createAdmin(password: string): Promise<Answer> {
-    const answer = await this.#post("setup", { code: this.#setupCode ?? "", password });
+  async createAdmin(password: string, address: string | null = null): Promise<Answer> {
+    const answer = await this.#post("setup", {
+      code: this.#setupCode ?? "",
+      password,
+      ...(address === null || address.trim() === "" ? {} : { address }),
+    });
     if (answer.kind !== "done") return answer;
     this.#setupCode = null;
     this.#inFirstStart = true;
     await this.refresh();
+    return answer;
+  }
+
+  async setServerAddress(address: string | null, proof: ChangeProof): Promise<Answer> {
+    const proved = await this.#proved(proof.password);
+    if (proved.kind !== "done") return proved;
+    const answer = await this.#post("server-address", { address, ...secondOf(proof.second) });
+    if (answer.kind === "done") await this.refresh();
     return answer;
   }
 

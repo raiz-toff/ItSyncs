@@ -68,6 +68,10 @@ export interface PairingFacts {
   readonly secondCopies: number | null;
   /** True while the server is asked and has not answered. Absent: false. */
   readonly busy?: boolean;
+  /** True when this host offers an in-app QR code camera/image scanner. */
+  readonly canScanQr?: boolean;
+  /** A calm message from the QR scanner when nothing was scanned or the code was unrelated. */
+  readonly scanNotice?: string | null;
 }
 
 export interface PairingVm {
@@ -179,7 +183,7 @@ function step1(facts: PairingFacts): PairingVm {
         name: "address",
         label: "Server address",
         value: facts.address,
-        help: null,
+        help: "You can also paste the whole connect link here.",
         problem: at === "address" ? text : null,
         required: true,
         kind: "url",
@@ -195,10 +199,11 @@ function step1(facts: PairingFacts): PairingVm {
         kind: "code",
       },
     ],
-    problem: at === null ? text : null,
+    problem: at === null ? (text ?? facts.scanNotice ?? null) : null,
     buttons: [
       button(facts.problem === null ? "Continue" : "Try again", { kind: "pair-next" }, "main"),
       button("Cancel", { kind: "pair-cancel" }),
+      ...(facts.canScanQr === true ? [button("Scan QR code", { kind: "pair-scan" }, "link")] : []),
     ],
   };
 }

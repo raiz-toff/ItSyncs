@@ -29,6 +29,7 @@ import {
   pairWith,
   parseAddress,
   parseLink,
+  parseLinkText,
   restoreOff,
   safety,
   stalledStatus,
@@ -108,6 +109,17 @@ test("a link and a code are read strictly", () => {
   assert.equal(codeReadable("K7M4 9QXT"), true);
   assert.equal(codeReadable("k7m4-9qxt"), true);
   assert.equal(codeReadable("K7M4"), false);
+  assert.deepEqual(
+    parseLinkText(
+      `obsidian://itsyncs?server=${encodeURIComponent("https://notes.tail1234.ts.net")}&code=${code}`,
+    ),
+    { address: "https://notes.tail1234.ts.net", code },
+  );
+  assert.deepEqual(parseLinkText(`https://notes.tail1234.ts.net/?code=${code}`), {
+    address: "https://notes.tail1234.ts.net",
+    code,
+  });
+  assert.equal(parseLinkText("https://notes.tail1234.ts.net"), null);
 });
 
 function ports(answer: () => Promise<{ status: number; text: string }>, online = true) {
@@ -162,6 +174,18 @@ test("pairing says what went wrong, and takes only a whole answer", async () => 
   assert.equal(await failing("net::ERR_CERT_AUTHORITY_INVALID"), "certificate");
   assert.equal(await failing("net::ERR_CONNECTION_REFUSED"), "not-found");
   assert.equal(await failing("net::ERR_CONNECTION_REFUSED", false), "no-network");
+  const capacitorRejection = async (rejected: unknown): Promise<string> => {
+    const { ports: made } = ports(() => Promise.reject(rejected), true);
+    const answer = await pairWith(made, ASK);
+    return answer.ok ? "paired" : answer.problem;
+  };
+  assert.equal(
+    await capacitorRejection({
+      message: "javax.net.ssl.SSLHandshakeException: PKIX path building failed",
+    }),
+    "certificate",
+  );
+  assert.equal(await capacitorRejection("SSL handshake aborted"), "certificate");
 });
 
 test("the code is in the body alone, and a server that never answers is given up", async () => {

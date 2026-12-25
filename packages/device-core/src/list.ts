@@ -53,3 +53,12 @@ export function leftBy<K extends string>(line: Line<K>, key: K): Line<K> {
   while (first < line.next && shelved(at, first) === undefined) first += 1;
   return { first, next: line.next, at, places: unshelve(line.places, key) };
 }
+
+export function filterLine<K extends string>(line: Line<K>, keep: (key: K) => boolean): Line<K> {
+  let out: Line<K> = EMPTY_LINE;
+  for (let i = line.first; i < line.next; i++) {
+    const key = shelved(line.at, i);
+    if (key !== undefined && keep(key)) out = joined(out, key);
+  }
+  return out;
+}

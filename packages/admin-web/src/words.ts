@@ -541,6 +541,9 @@ export const DONE = {
   undoRestore: "The restore is being undone.",
   undoPoint: "The undo point was removed. No file changed.",
   defaultSet: "This is now the colour set for everybody who has chosen none.",
+  vaultCreated: (name: string): string => `Vault "${name}" is ready.`,
+  vaultRenamed: (name: string): string => `The vault is now called ${name}.`,
+  addressSaved: "The address for devices was saved.",
 } as const;
 
 /** Some were done and some were not. Never rounded up. */
@@ -572,6 +575,12 @@ export const PAIR = {
   watch: "When the device is connected, it shows up under Devices.",
   lost: "This page could not ask the server whether the device has connected. The code still works until it expires.",
   tryAgain: "Try again",
+  address: "Server address",
+  code: "Code",
+  copyAddress: "Copy address",
+  copyCode: "Copy code",
+  addressCopied: "The server address is copied.",
+  codeCopied: "The code is copied.",
 } as const;
 
 export const FIRST = {
@@ -822,6 +831,7 @@ export const NEW_VAULT = {
   title: "Add a vault",
   how: "How to add a vault",
   none: "No vaults. A vault is one set of notes. Add one on the server, then connect a device to it.",
+  noneCreate: "No vaults. A vault is one set of notes. Add a vault, then connect a device to it.",
   lead: "A vault is one set of notes. It is added on the server, in these steps.",
   byHand:
     "The admin page can't add a vault. A vault is named in the server's settings, and the server opens it when it starts.",
@@ -831,6 +841,25 @@ export const NEW_VAULT = {
     "Start the server again, the way you started it the first time.",
     "The new vault then shows up here. Connect a device to it.",
   ],
+  create: {
+    lead: "A vault is one set of notes. Give it a name you will know it by on your devices.",
+    label: "Name of the vault",
+    help: "Letters, digits and spaces all work. You can rename it later.",
+    empty: "Type a name for the vault.",
+    act: "Create the vault",
+    exists:
+      "Another vault on this server already has that name. Nothing was changed. Choose another name.",
+    badName: "Use a name of 60 characters or fewer. Nothing was changed.",
+    noAnswer:
+      "The server gave no answer. It is not known whether the vault was made. Look at the list, and try again if it is not there.",
+  },
+  rename: {
+    button: "Rename…",
+    title: "Rename the vault",
+    lead: "Connected devices keep syncing without any change on them. Their notes and history stay as they are.",
+    act: "Save the name",
+    noAnswer: "The server gave no answer. It is not known whether the name was saved. Try again.",
+  },
   /** The setting by its name. Shown only under "Details for support". */
   details: [
     "The list of vaults is the setting ITSYNCS_VAULTS, for example ITSYNCS_VAULTS=notes,work",
@@ -848,8 +877,37 @@ export const STORAGE = {
 
 export const SERVER_SETTINGS = {
   where: "These are set on the server, not on the admin page.",
+  whereSome: "History and delete limits are set where the server is started.",
   notSet: "Not set",
   https: { yes: "Yes", local: "No. This page was opened on the server itself." },
+  address: {
+    change: "Change…",
+    title: "Address for devices",
+    lead: "This is the address that new connect codes and QR codes carry. It starts with https.",
+    label: "Address of the server",
+    help: "For example https://notes.tail1234.ts.net or https://notes.example.com.",
+    useHere: "Use this page's address",
+    test: "Test this address",
+    save: "Save the address",
+    clear: "Clear the saved address",
+    empty: "Type the address of the server.",
+    tailscale:
+      "Tailscale gives your server an address that starts with https and a certificate that phones trust. No port is open to the internet.",
+    domain:
+      "With your own domain, a proxy such as Caddy gets a public certificate that phones and computers trust.",
+    phones:
+      "Phones refuse raw number addresses and home certificates unless the root certificate was installed and trusted on the phone.",
+    impact:
+      "Connected devices keep all their files. Connect each device again in its plugin settings so it uses the new address. Passkeys belong to the earlier address, and your password keeps working.",
+    refused: {
+      "bad-server-address":
+        "That is not a valid address. Nothing was changed. Type an address that starts with https.",
+      "https-required":
+        "Devices need an address that starts with https. Nothing was changed. Use an https address.",
+    } as Readonly<Record<string, string>>,
+    noAnswer:
+      "The server gave no answer. It is not known whether the address was saved. Look under Settings, and try again if needed.",
+  },
 } as const;
 
 /** One line under a command, for the way the server was started. */

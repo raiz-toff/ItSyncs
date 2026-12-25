@@ -23,8 +23,15 @@ import {
   pairWith,
   parseAddress,
   parseLink,
+  parseLinkText,
   type Refusal,
 } from "./pairing.js";
+
+export type QrScanResult =
+  | { readonly kind: "scanned"; readonly raw: string }
+  | { readonly kind: "cancelled" }
+  | { readonly kind: "denied" }
+  | { readonly kind: "unavailable" };
 
 export interface PairingFlowOptions {
   readonly env: PluginEnvironment;
@@ -32,6 +39,8 @@ export interface PairingFlowOptions {
   readonly guard: VaultGate;
   /** True in a release build: no vault says that it is a test vault, so none is asked to. */
   readonly release: boolean;
+  /** Optional in-app QR code scanner offered on Step 1 of connecting. */
+  readonly scanQr?: () => Promise<QrScanResult>;
   /** The look at both sides before the first sync. `changed` asks for the dialog to be drawn. */
   firstSync(record: DeviceRecord, changed: () => void): FirstSyncStep;
   /** The person starts the first sync beside these signs of another sync tool. */
@@ -98,6 +107,7 @@ export class PairingFlow {
     this.#set({
       ...START,
       appName: this.#options.appName,
+      canScanQr: this.#options.scanQr !== undefined,
       again: record !== null && !connected,
       alreadyConnectedTo: connected && shown?.ok === true ? shown.shown : null,
       address: record?.address ?? preferences.get().lastAddress,
@@ -140,9 +150,19 @@ export class PairingFlow {
         this.#keep(values);
         if (!this.#busy) void (this.#facts?.step === 2 ? this.#second() : this.#first());
         return true;
+      case "pair-scan":
+        this.#keep(values);
+        if (!this.#busy) void this.#scan();
+        return true;
       case "pair-back":
         this.#keep(values);
-        this.#set({ ...(this.#facts ?? facts), step: 1, problem: null, problemCode: null });
+        this.#set({
+          ...(this.#facts ?? facts),
+          step: 1,
+          problem: null,
+          problemCode: null,
+          scanNotice: null,
+        });
         return true;
       case "pair-understand":
         this.#consent = !this.#consent;
@@ -189,15 +209,81 @@ export class PairingFlow {
   #keep(values: NativeValues): void {
     if (this.#facts === null) return;
     const { address, code, deviceName } = this.#facts;
-    // The dialog keeps what was typed in the steps before, which may be older than these facts.
+    if (this.#facts.step === 2) {
+      this.#facts = { ...this.#facts, deviceName: values.deviceName ?? deviceName };
+      return;
+    }
+    const rawAddress = values.address?.trim() ?? address;
+    const rawCode = values.code ?? code;
+    const pasted = parseLinkText(rawAddress) ?? parseLinkText(rawCode);
     this.#facts =
-      this.#facts.step === 2
-        ? { ...this.#facts, deviceName: values.deviceName ?? deviceName }
-        : {
-            ...this.#facts,
-            address: values.address?.trim() ?? address,
-            code: values.code ?? code,
-          };
+      pasted !== null
+        ? { ...this.#facts, address: pasted.address, code: pasted.code, scanNotice: null }
+        : { ...this.#facts, address: rawAddress, code: rawCode };
+  }
+
+  async #scan(): Promise<void> {
+    const { scanQr } = this.#options;
+    if (scanQr === undefined || this.#facts === null) return;
+    const turn = this.#turn;
+    const outcome = await scanQr();
+    if (turn !== this.#turn || this.#facts === null) return;
+    if (outcome.kind === "cancelled") {
+      this.#draw();
+      return;
+    }
+    if (outcome.kind === "denied") {
+      this.#set({
+        ...this.#facts,
+        problem: null,
+        problemCode: null,
+        scanNotice:
+          "Camera access was turned down. Nothing on this device was changed. Allow the camera, or copy the link on the admin page and paste it into Server address.",
+      });
+      return;
+    }
+    if (outcome.kind === "unavailable") {
+      this.#set({
+        ...this.#facts,
+        problem: null,
+        problemCode: null,
+        scanNotice:
+          "This device could not read a QR code here. Nothing on this device was changed. Copy the link on the admin page and paste it into Server address.",
+      });
+      return;
+    }
+    const link = parseLinkText(outcome.raw);
+    if (link !== null) {
+      this.#facts = {
+        ...this.#facts,
+        address: link.address,
+        code: link.code,
+        problem: null,
+        problemCode: null,
+        scanNotice: null,
+      };
+      await this.#first();
+      return;
+    }
+    const onlyAddress = parseAddress(outcome.raw);
+    if (onlyAddress.ok) {
+      this.#set({
+        ...this.#facts,
+        address: onlyAddress.address,
+        problem: null,
+        problemCode: null,
+        scanNotice:
+          "The server address was filled in from the QR code. Type the code shown on the admin page to continue.",
+      });
+      return;
+    }
+    this.#set({
+      ...this.#facts,
+      problem: null,
+      problemCode: null,
+      scanNotice:
+        "That QR code is not a connect code. Nothing on this device was changed. Scan the QR code shown under Add a device on the admin page.",
+    });
   }
 
   #set(facts: PairingFacts): void {

@@ -1,6 +1,6 @@
 /** Settings: colour themes, appearance controls, keyboard shortcuts, sign-in security, and server specs. */
 import { count, plural } from "@obsidockd/ui";
-import { type ReactNode, useSyncExternalStore } from "react";
+import { type ReactNode, useState, useSyncExternalStore } from "react";
 import { useApp, useFacts } from "../app-state.js";
 import {
   DEFAULT_APPEARANCE,
@@ -20,12 +20,16 @@ import {
   TEXT_SIZES,
   type TextSize,
 } from "../appearance.js";
+import { ProofForm } from "../components/authenticator.js";
 import { KeyValues, PageHead, Panel, Section } from "../components/parts.js";
 import { SetPicker } from "../components/set-picker.js";
+import { Badge } from "../components/ui/badge.js";
 import { Button } from "../components/ui/button.js";
 import { Segments, Slider, SwitchRow } from "../components/ui/choice.js";
+import { Field } from "../components/ui/field.js";
+import { Sheet } from "../components/ui/overlay.js";
 import { UpdateSettings } from "../components/update.js";
-import { APPEARANCE, DONE, NOT_KNOWN, SERVER_SETTINGS, STORAGE } from "../words.js";
+import { APPEARANCE, DONE, FIRST, NOT_KNOWN, SERVER_SETTINGS, STORAGE } from "../words.js";
 import { SignInSettings } from "./sign-in-settings.js";
 
 const MODE_WORDS: Readonly<Record<Mode, string>> = {
@@ -159,9 +163,142 @@ function Appearance(): ReactNode {
   );
 }
 
+function ServerAddressSheet({
+  open,
+  onClose,
+}: {
+  readonly open: boolean;
+  readonly onClose: () => void;
+}): ReactNode {
+  const app = useApp();
+  const { account, settings } = useFacts();
+  const hereOrigin =
+    typeof window !== "undefined" && window.location.protocol === "https:"
+      ? window.location.origin
+      : null;
+  const [typed, setTyped] = useState<string>(() => settings.address ?? hereOrigin ?? "");
+  const [problem, setProblem] = useState<string | null>(null);
+  const [testing, setTesting] = useState(false);
+  const [test, setTest] = useState<"reached" | string | null>(null);
+  const needSecond = account?.authenticator?.on === true && !account.authenticator.proved;
+
+  const normalizedOf = (raw: string): string => {
+    const trimmed = raw.trim();
+    if (trimmed === "" || /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) return trimmed;
+    return `https://${trimmed}`;
+  };
+
+  return (
+    <Sheet open={open} onClose={onClose} title={SERVER_SETTINGS.address.title} side="centre">
+      <div className="grid gap-4 p-4">
+        <p className="measure text-muted-foreground">{SERVER_SETTINGS.address.lead}</p>
+        <div className="grid gap-2 rounded-md border border-border bg-card p-3 text-sm text-muted-foreground">
+          <p className="measure">{SERVER_SETTINGS.address.tailscale}</p>
+          <p className="measure">{SERVER_SETTINGS.address.domain}</p>
+          <p className="measure">{SERVER_SETTINGS.address.phones}</p>
+        </div>
+        <Field
+          label={SERVER_SETTINGS.address.label}
+          name="serverAddress"
+          type="url"
+          inputMode="url"
+          value={typed}
+          help={SERVER_SETTINGS.address.help}
+          problem={problem}
+          onChange={(e) => {
+            setTyped(e.target.value);
+            setProblem(null);
+            setTest(null);
+          }}
+        />
+        <div className="flex flex-wrap gap-2">
+          <Button
+            busy={testing ? "Checking…" : null}
+            onClick={() => {
+              const candidate = normalizedOf(typed);
+              if (candidate === "") {
+                setProblem(SERVER_SETTINGS.address.empty);
+                return;
+              }
+              setTyped(candidate);
+              setTesting(true);
+              setProblem(null);
+              void app.client
+                .selfTest(candidate)
+                .then((answer) => {
+                  if (answer.kind !== "ok") setTest(SERVER_SETTINGS.address.noAnswer);
+                  else {
+                    setTest(
+                      answer.value.reached
+                        ? "reached"
+                        : (answer.value.cause ?? FIRST.https.notReached),
+                    );
+                  }
+                })
+                .finally(() => setTesting(false));
+            }}
+          >
+            {SERVER_SETTINGS.address.test}
+          </Button>
+          {hereOrigin !== null && normalizedOf(typed) !== hereOrigin ? (
+            <Button
+              onClick={() => {
+                setTyped(hereOrigin);
+                setProblem(null);
+                setTest(null);
+              }}
+            >
+              {SERVER_SETTINGS.address.useHere}
+            </Button>
+          ) : null}
+        </div>
+        {test === null ? null : (
+          <p role="status" className="measure grid justify-items-start gap-2 text-sm">
+            {test === "reached" ? (
+              <>
+                <Badge tone="good" icon="circle-check" word="Reached" />
+                <span>{FIRST.https.reached}</span>
+              </>
+            ) : (
+              <>
+                <Badge tone="attention" icon="triangle-alert" word="Not reached" />
+                <span>{test}</span>
+              </>
+            )}
+          </p>
+        )}
+        <p className="measure text-sm text-muted-foreground">{SERVER_SETTINGS.address.impact}</p>
+        <ProofForm
+          act={SERVER_SETTINGS.address.save}
+          needSecond={needSecond}
+          noAnswer={SERVER_SETTINGS.address.noAnswer}
+          refused={SERVER_SETTINGS.address.refused}
+          cancel={{ words: "Cancel", run: onClose }}
+          run={async (proof) => {
+            const candidate = normalizedOf(typed);
+            if (candidate === "") {
+              setProblem(SERVER_SETTINGS.address.empty);
+              return null;
+            }
+            const answer = await app.client.setServerAddress(candidate, proof);
+            if (answer.kind === "done") {
+              app.say(DONE.addressSaved);
+              onClose();
+              return null;
+            }
+            return answer;
+          }}
+        />
+      </div>
+    </Sheet>
+  );
+}
+
 export function Settings(): ReactNode {
   const app = useApp();
   const { settings } = useFacts();
+  const [editingAddress, setEditingAddress] = useState(false);
+  const canEditAddress = app.client.offers("server-address");
   const days = settings.historyDays;
   return (
     <>
@@ -182,7 +319,16 @@ export function Settings(): ReactNode {
             </Panel>
           </Section>
           {app.client.offers("sign-in") ? <SignInSettings /> : null}
-          <Section title="Server">
+          <Section
+            title="Server"
+            action={
+              canEditAddress ? (
+                <Button onClick={() => setEditingAddress(true)}>
+                  {SERVER_SETTINGS.address.change}
+                </Button>
+              ) : undefined
+            }
+          >
             <Panel className="px-4 py-2">
               <KeyValues
                 rows={[
@@ -212,8 +358,13 @@ export function Settings(): ReactNode {
                 ]}
               />
             </Panel>
-            <p className="measure pt-2 text-sm text-muted-foreground">{SERVER_SETTINGS.where}</p>
+            <p className="measure pt-2 text-sm text-muted-foreground">
+              {canEditAddress ? SERVER_SETTINGS.whereSome : SERVER_SETTINGS.where}
+            </p>
           </Section>
+          {editingAddress ? (
+            <ServerAddressSheet open={editingAddress} onClose={() => setEditingAddress(false)} />
+          ) : null}
           <UpdateSettings />
           <Section title="About">
             <Panel className="grid gap-2 p-4">

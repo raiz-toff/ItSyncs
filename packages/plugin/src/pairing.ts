@@ -44,6 +44,47 @@ export function parseLink(
   return server.length > 300 ? null : { address: server, code: code.trim() };
 }
 
+function readQueryParams(query: string): Readonly<Record<string, string>> {
+  const out: Record<string, string> = {};
+  for (const part of query.split("&")) {
+    if (part === "") continue;
+    const eq = part.indexOf("=");
+    const rawKey = eq < 0 ? part : part.slice(0, eq);
+    const rawVal = eq < 0 ? "" : part.slice(eq + 1);
+    try {
+      const key = decodeURIComponent(rawKey.replace(/\+/g, " "));
+      if (!(key in out)) out[key] = decodeURIComponent(rawVal.replace(/\+/g, " "));
+    } catch {
+      // Malformed percent-encoding is ignored.
+    }
+  }
+  return out;
+}
+
+/**
+ * Extracts `{ address, code }` when a full `obsidian://itsyncs?server=...&code=...` deep link (or
+ * an `https://...?code=...` / `?server=...&code=...` link) is pasted or scanned.
+ */
+export function parseLinkText(
+  raw: string,
+): { readonly address: string; readonly code: string } | null {
+  const trimmed = raw.trim();
+  if (trimmed === "" || trimmed.length > 1000) return null;
+  const withoutHash = trimmed.split("#", 1)[0] ?? "";
+  const queryStart = withoutHash.indexOf("?");
+  if (queryStart >= 0) {
+    const before = withoutHash.slice(0, queryStart);
+    const params = readQueryParams(withoutHash.slice(queryStart + 1));
+    if (params.server !== undefined && params.code !== undefined) return parseLink(params);
+    if (params.code !== undefined && /^https?:\/\//i.test(before)) {
+      return parseLink({ server: before.replace(/\/+$/, ""), code: params.code });
+    }
+  } else if (withoutHash.includes("server=") && withoutHash.includes("code=")) {
+    return parseLink(readQueryParams(withoutHash));
+  }
+  return null;
+}
+
 /** The server takes 8 to 128 characters. Spaces and hyphens are for reading. */
 export function codeReadable(code: string): boolean {
   const bare = code.trim();
@@ -104,8 +145,21 @@ async function post(ports: PairingPorts, url: string, body: unknown): Promise<An
 /** What a failure of the transport means, as far as the platform's words tell (X9). */
 function failure(error: unknown, online: boolean): Refusal {
   if (!online) return { ok: false, problem: "no-network", code: "offline" };
-  const words = error instanceof Error ? error.message : "";
-  return /cert|ssl|tls|trust anchor/i.test(words)
+  const words =
+    error instanceof Error
+      ? `${error.name} ${error.message}`
+      : typeof error === "string"
+        ? error
+        : typeof error === "object" && error !== null
+          ? String(
+              (error as { message?: unknown; code?: unknown }).message ??
+                (error as { code?: unknown }).code ??
+                "",
+            )
+          : "";
+  return /cert|ssl|tls|trust anchor|pkix|handshake|app transport security|sec_error|err_cert/i.test(
+    words,
+  )
     ? { ok: false, problem: "certificate", code: "certificate" }
     : { ok: false, problem: "not-found", code: "unreachable" };
 }

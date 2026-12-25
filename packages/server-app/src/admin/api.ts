@@ -10,10 +10,10 @@
  */
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { isRevisionId, isWellFormedString } from "@obsidockd/protocol";
+import { isRevisionId, isWellFormedString, type VaultId } from "@obsidockd/protocol";
 import type { OwnerActionKind } from "@obsidockd/server-core";
 import type { AdminRecords } from "@obsidockd/server-store";
-import { type AppConfig, isVaultName } from "../config.js";
+import { type AppConfig, isVaultName, normalizePublicUrl, slugifyVaultId } from "../config.js";
 import type { ServerDriver } from "../driver.js";
 import { ownerCommands } from "../how-it-runs.js";
 import { BodyLease, REFUSAL_STATUS, readBody } from "../http/body.js";
@@ -80,7 +80,6 @@ const MAX_URL = 8_000;
 /** What the page asks for and this server cannot do, and what it would need. */
 export const NOT_OFFERED = {
   "POST keep-both": "The core has no action that ends a conflict while both files stay.",
-  "POST create-vault": "The vaults are named in the server's settings and opened when it starts.",
   "POST quota": "There is no setting for a vault's size yet.",
   "POST self-test": "The server does not call an address somebody types.",
 } as const;
@@ -116,6 +115,12 @@ export interface AdminApiOptions {
   readonly onPasskey?: (change: PasskeyChange) => void;
   /** Whether a newer version exists. Left out or null: the page says nothing about it. */
   readonly updates?: UpdateCheck | null;
+  /** Opens a newly created vault in storage and notifies the driver. */
+  readonly openVault?: (vault: VaultId) => Promise<boolean>;
+  /** All vault IDs ever opened in storage, including retired placeholders. */
+  readonly allVaultIds?: () => ReadonlySet<string>;
+  /** True when a vault has zero commits and zero paired devices. */
+  readonly isVaultUntouched?: (vault: VaultId) => boolean;
 }
 
 /** What stood in for the password that was lost. */
@@ -578,6 +583,14 @@ export class AdminApi {
     const kept = await hashing;
     const begun = this.#sessions.createAdmin(kept, epoch);
     if (begun === null) return refused(409, "already-used");
+    if (
+      typeof ask.body.address === "string" &&
+      ask.body.address.trim() !== "" &&
+      this.#options.records.publicUrl() === null
+    ) {
+      const normalized = normalizePublicUrl(ask.body.address, this.#options.config.allowPlainHttp);
+      if (normalized.ok) this.#options.records.setPublicUrl(normalized.url);
+    }
     this.#setup?.end();
     this.#audit("admin-created", ask.address);
     return this.#begun(begun);
@@ -898,7 +911,12 @@ export class AdminApi {
     "GET status": (ask) =>
       ok({
         ...(plain(this.#views.status(ask.https)) as object),
-        offers: offersOf(this.#options.data ?? null),
+        offers: [
+          ...offersOf(this.#options.data ?? null, false),
+          ...(this.#options.openVault === undefined ? [] : ["create-vault"]),
+          "rename-vault",
+          "server-address",
+        ],
       }),
     // The space vaults take, deleted files, and one side of a conflict (spec 007).
     "GET storage": () => ok(plain(this.#views.counted("storage", () => this.#pages.storage()))),
@@ -1038,6 +1056,9 @@ export class AdminApi {
     "POST passkey-remove": (ask, session) => this.#passkeyRemove(ask, session),
     "POST passkey-password": (ask, session) => this.#passwordByPasskey(ask, session),
     "POST pair": (ask) => this.#pair(ask),
+    "POST create-vault": (ask) => this.#createVault(ask),
+    "POST rename-vault": (ask) => this.#renameVault(ask),
+    "POST server-address": (ask, session) => this.#setServerAddress(ask, session),
     "POST remove-device": (ask) => this.#options.calls.removeDevice(ask.body),
     "POST rename-device": (ask) => this.#renameDevice(ask),
     "POST web-delete": (ask) => this.#webDelete(ask),
@@ -1341,6 +1362,83 @@ export class AdminApi {
     this.#options.records.nameDevice(known.device, name.trim());
     this.#options.log.info("device-renamed", { device: known.device, vault: known.vault });
     return ok({ kind: "done" });
+  }
+
+  async #createVault(ask: Ask): Promise<Answer> {
+    if (this.#options.openVault === undefined) {
+      return missing("The vaults are named in the server's settings and opened when it starts.");
+    }
+    const { name, firstStart } = ask.body;
+    if (!isName(name, 60)) return ok({ kind: "refused", reason: "bad-vault-name" });
+    const trimmed = name.trim();
+    const { config, records } = this.#options;
+    const names = records.vaultNames();
+    const shownOf = (id: string): string => names.get(id) ?? id;
+    const notesId = "notes" as VaultId;
+    const canReplaceNotes =
+      firstStart === true &&
+      config.vaultsExplicit !== true &&
+      config.vaults.length === 1 &&
+      config.vaults[0] === notesId &&
+      !names.has(notesId) &&
+      (this.#options.isVaultUntouched?.(notesId) ?? false);
+    const conflict = config.vaults.some(
+      (id) =>
+        !(canReplaceNotes && id === notesId) && shownOf(id).toLowerCase() === trimmed.toLowerCase(),
+    );
+    if (conflict) return ok({ kind: "refused", reason: "vault-exists" });
+    const allKnown = this.#options.allVaultIds?.() ?? new Set<string>(config.vaults);
+    if (canReplaceNotes && trimmed.toLowerCase() === "notes") {
+      records.addCreatedVault(notesId);
+      records.nameVault(notesId, trimmed);
+      this.#options.log.info("vault-created");
+      return ok({ kind: "done", vault: notesId });
+    }
+    const vaultId = slugifyVaultId(trimmed, allKnown);
+    const opened = await this.#options.openVault(vaultId);
+    if (!opened) return refused(503, "not-started");
+    records.addCreatedVault(vaultId);
+    records.nameVault(vaultId, trimmed);
+    if (canReplaceNotes && vaultId !== notesId) records.setRetiredDefaultVault(notesId);
+    this.#options.log.info("vault-created");
+    return ok({ kind: "done", vault: vaultId });
+  }
+
+  #renameVault(ask: Ask): Answer {
+    const { vault, name } = ask.body;
+    const { config, records } = this.#options;
+    if (!isVaultName(vault) || !config.vaults.includes(vault)) {
+      return refused(404, "unknown-vault");
+    }
+    if (!isName(name, 60)) return ok({ kind: "refused", reason: "bad-vault-name" });
+    const trimmed = name.trim();
+    const names = records.vaultNames();
+    const shownOf = (id: string): string => names.get(id) ?? id;
+    const conflict = config.vaults.some(
+      (id) => id !== vault && shownOf(id).toLowerCase() === trimmed.toLowerCase(),
+    );
+    if (conflict) return ok({ kind: "refused", reason: "vault-exists" });
+    records.nameVault(vault, trimmed);
+    this.#options.log.info("vault-renamed");
+    return ok({ kind: "done" });
+  }
+
+  #setServerAddress(ask: Ask, session: Session): Answer {
+    if (!this.#sessions.isFresh(session)) return refused(403, "reauth-needed");
+    const refusal = this.#secondForChange(ask, session);
+    if (refusal !== null) return refusal;
+    const { address } = ask.body;
+    if (address === null || address === "") {
+      this.#options.records.setPublicUrl(null);
+      this.#audit("admin-address-changed", ask.address);
+      return ok({ kind: "done" });
+    }
+    if (typeof address !== "string") return bad("malformed");
+    const normalized = normalizePublicUrl(address, this.#options.config.allowPlainHttp);
+    if (!normalized.ok) return ok({ kind: "refused", reason: normalized.reason });
+    this.#options.records.setPublicUrl(normalized.url);
+    this.#audit("admin-address-changed", ask.address);
+    return ok({ kind: "done", address: normalized.url });
   }
 
   async #ownerAction(ask: Ask): Promise<Answer> {

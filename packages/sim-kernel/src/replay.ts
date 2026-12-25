@@ -335,7 +335,9 @@ export function labelDecision(step: ScriptedStep): string {
           ? `the held item at ${step.choice.path}`
           : step.choice.item === "missing"
             ? `the missing item of file ${step.choice.file}`
-            : "every held item"
+            : step.choice.item === "excluded-folder"
+              ? `the excluded folder ${step.choice.folder}`
+              : "every held item"
       }`;
     case "arm-crash": {
       const at =

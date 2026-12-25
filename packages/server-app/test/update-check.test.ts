@@ -435,8 +435,12 @@ test("a check that did not reach GitHub keeps the newer version found before", a
 });
 
 test("nobody answers at all: not reached, and nothing is thrown", async () => {
-  // A port nothing listens on.
-  const { check, lines } = make(null, { url: "http://127.0.0.1:9/latest" });
+  // An ephemeral port that just closed, so every OS refuses at once instead of dropping packets.
+  const closed = http.createServer();
+  await new Promise<void>((resolve) => closed.listen(0, "127.0.0.1", resolve));
+  const { port } = closed.address() as AddressInfo;
+  await new Promise<void>((resolve) => closed.close(() => resolve()));
+  const { check, lines } = make(null, { url: `http://127.0.0.1:${port}/latest` });
   assert.equal(await check.checkNow(), "checked");
   assert.equal(check.view().result, "not-reached");
   assert.deepEqual(

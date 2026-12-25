@@ -91,6 +91,8 @@ export interface UpdateFacts {
 export interface SettingFacts {
   readonly version: string | null;
   readonly address: string | null;
+  /** True when the list of vaults was explicitly set where the server was started. */
+  readonly vaultsExplicit?: boolean;
   readonly https: string | null;
   readonly historyDays: number | null;
   /** True: every version is kept, and nothing removes one. */

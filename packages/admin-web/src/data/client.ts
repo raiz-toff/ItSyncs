@@ -37,8 +37,8 @@ export type Command =
       readonly kind: "confirm-restore" | "adopt-volume" | "confirm-device-list" | "backup-now";
     }
   | { readonly kind: "rename-device"; readonly target: string; readonly name: string }
-  /** Only the first start names it, for a server that offers it. None does (spec 007, request E2). */
-  | { readonly kind: "create-vault"; readonly name: string }
+  | { readonly kind: "create-vault"; readonly name: string; readonly firstStart?: boolean }
+  | { readonly kind: "rename-vault"; readonly target: string; readonly name: string }
   | { readonly kind: "restore-vault"; readonly target: string; readonly to: number }
   | { readonly kind: "set-default-set"; readonly set: string | null }
   /** Asks GitHub now whether a newer version exists. Refused with `too-soon` a moment after one. */
@@ -71,7 +71,8 @@ export type Offer =
   | "passkeys"
   | "keep-conflict"
   | "deleted-files"
-  | "storage";
+  | "storage"
+  | "server-address";
 
 /** One side of a conflict was kept, and what became of the conflict copy. */
 export type KeepAnswer =
@@ -307,5 +308,6 @@ export interface AdminClient {
   resetWithServerCode(code: string, password: string): Promise<Answer>;
   checkCode(code: string): Promise<CodeAnswer>;
   selfTest(address: string): Promise<Read<SelfTest>>;
-  createAdmin(password: string): Promise<Answer>;
+  createAdmin(password: string, address?: string | null): Promise<Answer>;
+  setServerAddress(address: string | null, proof: ChangeProof): Promise<Answer>;
 }

@@ -311,6 +311,8 @@ export class FakeAdminClient implements AdminClient {
     const free = [
       "rename-device",
       "remove-device",
+      "create-vault",
+      "rename-vault",
       "dismiss-alert",
       "bring-alert-back",
       "set-default-set",
@@ -415,15 +417,26 @@ export class FakeAdminClient implements AdminClient {
           ...facts,
           settings: { ...facts.settings, defaultSet: command.set },
         });
-      // Only the first start asks for it, of a server that offers it (spec 007, request E2).
-      case "create-vault":
+      case "create-vault": {
+        const trimmed = command.name.trim();
+        if (trimmed === "") return refused("bad-vault-name");
+        if (server.vaults.some((v) => v.name.toLowerCase() === trimmed.toLowerCase())) {
+          return refused("vault-exists");
+        }
+        const slug =
+          trimmed
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-+|-+$/g, "") || "vault";
         return put({
           vaults: [
             ...server.vaults,
             {
               ...FAKE_VAULT,
-              id: `vault-${command.name}`,
-              name: command.name,
+              id: server.vaults.some((v) => v.id === slug)
+                ? `${slug}-${server.vaults.length + 1}`
+                : slug,
+              name: trimmed,
               files: 0,
               bytesUsed: 0,
               devices: 0,
@@ -431,6 +444,21 @@ export class FakeAdminClient implements AdminClient {
             },
           ],
         });
+      }
+      case "rename-vault": {
+        const trimmed = command.name.trim();
+        if (trimmed === "") return refused("bad-vault-name");
+        if (
+          server.vaults.some(
+            (v) => v.id !== command.target && v.name.toLowerCase() === trimmed.toLowerCase(),
+          )
+        ) {
+          return refused("vault-exists");
+        }
+        return put({
+          vaults: server.vaults.map((v) => (v.id === command.target ? { ...v, name: trimmed } : v)),
+        });
+      }
       case "restore-version":
       case "export-vault":
         return done;
@@ -945,21 +973,53 @@ export class FakeAdminClient implements AdminClient {
 
   async selfTest(address: string): Promise<Read<SelfTest>> {
     await this.#wait();
+    const trimmed = address.trim();
+    const candidate =
+      trimmed === "" || /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
     return {
       kind: "ok",
-      value: address.startsWith("https://")
+      value: candidate.startsWith("https://")
         ? { reached: true, cause: null }
         : { reached: false, cause: 'The address does not start with "https".' },
     };
   }
 
-  async createAdmin(_password: string): Promise<Answer> {
+  async createAdmin(_password: string, address: string | null = null): Promise<Answer> {
     await this.#wait();
     const { fail } = this.#options;
     if (fail === "no-answer") return { kind: "no-answer" };
     // The setup code was right a step ago, and the server takes it no longer.
     if (fail !== null && fail !== undefined) return refused(fail.refused);
+    if (address !== null && address.trim() !== "" && this.#snapshot.facts !== null) {
+      const normalized = /^[a-z][a-z0-9+.-]*:\/\//i.test(address.trim())
+        ? address.trim().replace(/\/+$/, "")
+        : `https://${address.trim().replace(/\/+$/, "")}`;
+      this.#facts({
+        ...this.#snapshot.facts,
+        settings: { ...this.#snapshot.facts.settings, address: normalized },
+      });
+    }
     return done;
+  }
+
+  async setServerAddress(address: string | null, proof: ChangeProof): Promise<Answer> {
+    await this.#wait();
+    if (!this.#online) return { kind: "no-answer" };
+    if (this.#appOn && proof.second === null) return refused("authenticator-needed");
+    const facts = this.#snapshot.facts;
+    if (facts === null) return { kind: "no-answer" };
+    if (address === null || address.trim() === "") {
+      return this.#facts({ ...facts, settings: { ...facts.settings, address: null } });
+    }
+    const trimmed = address.trim();
+    const candidate = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    if (!URL.canParse(candidate)) return refused("bad-server-address");
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(parsed.hostname)) {
+      return refused("https-required");
+    }
+    const normalized = `${parsed.origin}${parsed.pathname.replace(/\/+$/, "")}`;
+    return this.#facts({ ...facts, settings: { ...facts.settings, address: normalized } });
   }
 
   #firstServer(): ServerFacts {

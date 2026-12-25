@@ -2132,7 +2132,9 @@ function releaseExclusionsUnder(
  * so it covers the rules read at startup and every read after `selective-sync-changed`.
  */
 export function releaseExclusions(state: DeviceState): DeviceState {
-  if (state.store === null || state.capabilities.rules === null) return state;
+  if (state.store === null || state.capabilities.rules === null || state.capabilities.stale) {
+    return state;
+  }
   if (state.store.exclusions.length === 0) return state;
   const back = state.store.exclusions.filter(
     (e) => e.kind === "excluded" && isSyncedPath(state, e.path) && !excludedAhead(state, e.path),

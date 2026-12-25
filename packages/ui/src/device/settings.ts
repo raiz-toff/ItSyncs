@@ -5,6 +5,7 @@
  * Answers: Is it synced? What went wrong, and what do I do?
  */
 import { bytes, plural, relative, type TimeText } from "../format.js";
+import type { NativeDialog } from "../native.js";
 import { type ButtonVm, button, type ConfirmVm, type DetailsVm } from "../parts.js";
 import type { DeviceFacts } from "./facts.js";
 import { type StatusVm, statusModel } from "./status.js";
@@ -111,6 +112,24 @@ export function skipFolderModel(path: string, unsent: number): ConfirmVm {
     body: FOLDERS.askBody(unsent),
     safe: button(FOLDERS.askKeep, { kind: "close" }, "main"),
     act: button(FOLDERS.askSkip, { kind: "skip-folder", target: path }, "plain"),
+  };
+}
+
+/** Dialog for skipping a folder with unsent changes: keep syncing, skip after sending, or skip without sending. */
+export function skipFolderDialog(path: string, unsent: number): NativeDialog {
+  const vm = skipFolderModel(path, unsent);
+  return {
+    id: vm.id,
+    title: vm.title,
+    blocks: vm.body.map((text) => ({ kind: "text", text, muted: false })),
+    buttons: [
+      vm.safe,
+      vm.act,
+      button(FOLDERS.askSkipUnsent, { kind: "skip-folder-unsent", target: path }, "plain"),
+    ],
+    focus: 0,
+    dismiss: { kind: "close" },
+    wide: false,
   };
 }
 

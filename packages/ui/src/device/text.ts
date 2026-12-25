@@ -589,6 +589,7 @@ export const FOLDERS = {
     "After that, what you change in the folder stays on this device only. Nothing is deleted, here or on the server.",
   ],
   askSkip: "Skip the folder",
+  askSkipUnsent: "Skip without sending",
   askKeep: "Keep syncing it",
 } as const;
 

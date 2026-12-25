@@ -451,6 +451,9 @@ test("backup and export: refused with a reason without the functions, done by th
     "deleted-files",
     "keep-server",
     "keep-copy",
+    "create-vault",
+    "rename-vault",
+    "server-address",
   ]);
   for (const [route, body] of [
     ["backup", {}],

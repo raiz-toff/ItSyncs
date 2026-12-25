@@ -36,3 +36,16 @@
    - **Important**: `packages/server-app/src/admin/web-files.ts` (`WebFiles.read`) reads `dist/web` into memory **once at server startup**. Whenever you rebuild `admin-web`, restart `node dist/try/server.mjs start` (`http://localhost:8080`) so the live server serves the updated assets.
    - Live server: `node dist/try/server.mjs start` (`http://localhost:8080`).
    - Interactive UI demo server: `node packages/admin-web/dist/build/serve.js demo 4173` (`http://localhost:4173`).
+3. **Obsidian Modal Action Overflow on Mobile & Desktop (`packages/obsidian-host/src/native.ts`)**:
+   - *Issue*: Putting 3+ buttons into one `new api.Setting(contentEl)` causes Obsidian's non-wrapping `.setting-item-control` (`justify-content: flex-end`, `overflow-x: hidden`) to push left-side primary CTAs (such as `"Start first sync"`) to negative X coordinates off-screen on mobile (`320px–430px`).
+   - *Fix*: Always split dialog actions via `dialogButtonRows`: 1 button per `Setting` row on mobile (`api.Platform.isMobile === true`), and on desktop at most 2 non-link buttons per row with `style === "link"` and `style === "danger"` actions on their own `Setting` rows.
+4. **Plugin CSS Scope & Host DOM Boundaries (`packages/ui/styles/device.css`, `packages/plugin`)**:
+   - *Error*: `structure.test.ts` fails if any selector in `packages/ui/styles/device.css` (other than `.itsyncs-row-button`) is not prefixed by `.itsyncs-root`.
+   - *Error*: `packages/plugin/src/` compiles with pure ES `lib` (no `URL`, `URLSearchParams`, `window`, or `navigator`), and `plugin-e2e` `FakeNode` / `fake-obsidian.ts` only implements standard DOM (`createElement`, `appendChild`, `replaceChildren`) and defines `Modal.onOpen` / `Modal.onClose` as instance properties rather than prototype methods.
+   - *Fix*: Keep browser/WebView APIs (such as `BarcodeDetector` + `getUserMedia`) in `packages/plugin/obsidian/main.ts` behind `InterfaceEnvironment`, use standard DOM methods, and assign `modal.onOpen = ...` / `modal.onClose = ...` on `new obsidian.Modal(app)`.
+5. **Selective-Sync Mid-Pull-Page Rule Consistency (`packages/device-core/src/pull/pages.ts`)**:
+   - *Error*: Switching `state.capabilities.rules` mid-pull-page when `state.events.length === 0` breaks `INV-2` / `INV-7` (`seed 310`) because filesystem `watcher-delay` can leave a pre-exclusion user save on disk whose `vault-event` has not arrived yet, causing Rule 2 (`recordable`) to skip recording it.
+   - *Fix*: Only pause a pull page for `awaitsRules` when a post-change `create`/`modify` event in `state.events` already names the next entry's path (`seed 141`), and read updated rules once `state.page === null`.
+6. **Sub-Project Test Compilation (`packages/*/test/tsconfig.json`)**:
+   - *Issue*: `npx tsc -b packages/server-app` only compiles `src/`, leaving `dist/test/*.test.js` stale.
+   - *Fix*: Run root `npm run build` (`tsc -b`) or `npx tsc -b packages/<pkg>/test` before running `node --test packages/<pkg>/dist/test/*.test.js`.

@@ -92,6 +92,8 @@ export class Device {
   readonly acts: string[] = [];
   /** The last messages to and from the server, without their headers, for a test that failed. */
   readonly messages: string[] = [];
+  /** When set, what the simulated camera QR detector sees (or `"denied"` for camera refusal). */
+  qrShown: string | "denied" | null | undefined = undefined;
 
   constructor(options: DeviceOptions) {
     this.#options = options;
@@ -171,6 +173,17 @@ export class Device {
       indexedDB: browser,
       crypto: globalThis.crypto,
       matchMedia: () => ({ matches: false }),
+      ...(this.qrShown === undefined
+        ? {}
+        : {
+            BarcodeDetector: class {
+              async detect(): Promise<readonly { rawValue?: string }[]> {
+                return typeof device.qrShown === "string" && device.qrShown !== "denied"
+                  ? [{ rawValue: device.qrShown }]
+                  : [];
+              }
+            },
+          }),
       addEventListener: (type: string, call: () => void) => {
         listeners.set(type, [...(listeners.get(type) ?? []), call]);
       },
@@ -202,6 +215,20 @@ export class Device {
           this.said.push(text);
         },
       },
+      ...(this.qrShown === undefined
+        ? {}
+        : {
+            mediaDevices: {
+              getUserMedia: async () => {
+                if (device.qrShown === "denied") {
+                  const err = new Error("Permission denied");
+                  err.name = "NotAllowedError";
+                  throw err;
+                }
+                return { getTracks: () => [{ stop: () => {} }] };
+              },
+            },
+          }),
     };
     const device = this;
     Object.defineProperty(navigator, "onLine", { get: () => device.online });

@@ -149,7 +149,7 @@ export class AdminViews {
   }
 
   status(https: boolean): unknown {
-    const { config, driver, overview, journal } = this.#options;
+    const { config, driver, overview, journal, records } = this.#options;
     const phase = driver().phase();
     const space = diskFacts(this.#once("disk", () => journal.disk()));
     return {
@@ -159,6 +159,7 @@ export class AdminViews {
         : {}),
       waiting: driver().waiting(),
       vaults: config.vaults,
+      vaultNames: Object.fromEntries(records.vaultNames()),
       devicesSuspended: overview.devicesSuspended(),
       contents: config.vaults.map((vault) => ({
         ...this.#once(`summary ${vault}`, () => overview.summary(vault)),
@@ -182,10 +183,13 @@ export class AdminViews {
    * When it changed, no count is told again as it was.
    */
   changes(): { readonly mark: string } {
-    const { tokens, records, journal, driver } = this.#options;
+    const { config, tokens, records, journal, driver } = this.#options;
     const seen = JSON.stringify([
       driver().phase().kind,
       journal.changeMark(),
+      config.vaults,
+      [...records.vaultNames()],
+      records.publicUrl(),
       tokens.list().map((row) => [row.device, row.removed]),
       [...records.deviceNames()],
       [...records.dismissed()],
@@ -524,6 +528,7 @@ export class AdminViews {
         ? {}
         : { update: { ...updates.view(), ...commands } }),
       address: config.publicUrl,
+      vaultsExplicit: config.vaultsExplicit === true,
       https,
       historyDays: null,
       /** Every version is kept: nothing removes one (spec 007). */
@@ -541,11 +546,13 @@ export class AdminViews {
   }
 
   vaults(): unknown {
-    const { config, overview } = this.#options;
+    const { config, overview, records } = this.#options;
+    const names = records.vaultNames();
     return {
-      vaults: config.vaults.map((vault) =>
-        this.#once(`summary ${vault}`, () => overview.summary(vault)),
-      ),
+      vaults: config.vaults.map((vault) => ({
+        ...this.#once(`summary ${vault}`, () => overview.summary(vault)),
+        displayName: names.get(vault) ?? vault,
+      })),
     };
   }
 }

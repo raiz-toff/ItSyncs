@@ -22,7 +22,7 @@ import { Draft } from "../mirror.js";
 import { leftoversPassed } from "../queue/leftovers.js";
 import { endOfferedCopies } from "../queue/record.js";
 import { rowsThat } from "../row-index.js";
-import type { DeviceState, PageWork } from "../state.js";
+import type { DeviceState, EntryRevision, PageWork } from "../state.js";
 import { BINDINGS, bindingOfFile } from "../tables.js";
 import { applyNote, entryTargets, isNote, startEntry } from "./apply-entry.js";
 import { startFolderMove } from "./folder-move.js";
@@ -73,6 +73,17 @@ export function handlePullPage(state: DeviceState, page: PullPage): DeviceState 
   return runEffects({ ...synced, page: work }, commitEffect(draft.transaction()));
 }
 
+function nextEntryRevisions(work: PageWork): readonly EntryRevision[] {
+  for (let index = work.index; index < work.page.entries.length; index++) {
+    const entry = work.page.entries[index];
+    if (entry === undefined || isNote(entry)) continue;
+    if (entry.kind === "folder-move") return entry.revisions;
+    const targets = entryTargets(entry).slice(index === work.index ? work.target : 0);
+    if (targets.length > 0) return targets;
+  }
+  return [];
+}
+
 /**
  * Rule 0 while a change of the selective-sync rules is unread (user-choices seed 141): a waiting save that
  * may be recorded only under the new rules concerns a file of the page's next entry, at the path the
@@ -83,12 +94,10 @@ export function awaitsRules(state: DeviceState): boolean {
   const work = state.page;
   const { stale, reading } = state.capabilities;
   if (work === null || work.aborted || !stale || reading) return false;
-  const entry = work.page.entries[work.index];
-  if (entry === undefined || isNote(entry)) return false;
+  const revisions = nextEntryRevisions(work);
+  if (revisions.length === 0) return false;
   const named = new Set<VaultPath>();
   const bindings = storeOf(state).bindings;
-  const revisions =
-    entry.kind === "folder-move" ? entry.revisions : entryTargets(entry).slice(work.target);
   for (const rev of revisions) {
     if (rev.state === "live") named.add(rev.path);
     const binding = bindingOfFile(bindings, rev.file);

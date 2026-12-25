@@ -150,4 +150,30 @@ test("skipped folders delete nothing, and come back", { timeout: 900_000 }, asyn
     assert.ok(onServer.length >= 41, `${onServer.length} files of the folder on the server`);
     assert.equal(under(c, "archive").filter((p) => p.includes("laptop")).length, 30);
   });
+
+  await t.test(
+    "pausing sync, skipping a folder with unsent changes, and resuming stops sending it",
+    async () => {
+      b.goOffline();
+      b.io.userSave("drafts/secret.md", "local only draft");
+      await wait(async () => (await b.details()).waiting !== "0", "the draft change to wait");
+      b.command("pause-sync");
+      await wait(async () => (await b.details()).running === "false", "sync to pause");
+      await choose(b, "drafts");
+      b.skipped.push("drafts");
+      b.goOnline();
+      b.command("resume-sync");
+      await world.settled();
+      assert.equal(
+        server.files().has("drafts/secret.md"),
+        false,
+        "paused then skipped folder was not sent",
+      );
+      assert.equal(
+        b.io.text("drafts/secret.md"),
+        "local only draft",
+        "local file is kept untouched",
+      );
+    },
+  );
 });

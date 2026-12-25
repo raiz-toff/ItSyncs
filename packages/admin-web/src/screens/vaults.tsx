@@ -22,10 +22,11 @@ import { Progress } from "../components/ui/feedback.js";
 import { Field } from "../components/ui/field.js";
 import { Sheet, SheetBody } from "../components/ui/overlay.js";
 import { hrefOf } from "../lib/route.js";
+import { refusalWords } from "../refusals.js";
 import { DONE, EXPORT, NEW_VAULT, NOT_HERE, STORAGE, VAULT_RESTORE } from "../words.js";
 import { StorageRows, StorageSection, useStorage } from "./storage.js";
 
-/** How a vault is added: on the server, since the admin page cannot do it. */
+/** Adds a vault directly when the server offers `create-vault`, else shows the manual steps. */
 export function AddVault({
   open,
   onClose,
@@ -33,19 +34,165 @@ export function AddVault({
   readonly open: boolean;
   readonly onClose: () => void;
 }): ReactNode {
+  const app = useApp();
+  const canCreate = app.client.offers("create-vault");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const close = (): void => {
+    setBusy(false);
+    setProblem(null);
+    onClose();
+  };
+
+  if (!canCreate) {
+    return (
+      <Sheet open={open} onClose={close} title={NEW_VAULT.title} side="centre">
+        <div className="grid gap-4 p-4">
+          <p className="measure">{NEW_VAULT.byHand}</p>
+          <p className="measure text-muted-foreground">{NEW_VAULT.lead}</p>
+          <ol className="measure grid list-decimal gap-2 ps-4">
+            {NEW_VAULT.steps.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+          <Details lines={NEW_VAULT.details} />
+          <Button onClick={close}>Close</Button>
+        </div>
+      </Sheet>
+    );
+  }
+
   return (
-    <Sheet open={open} onClose={onClose} title={NEW_VAULT.title} side="centre">
-      <div className="grid gap-4 p-4">
-        <p className="measure">{NEW_VAULT.byHand}</p>
-        <p className="measure text-muted-foreground">{NEW_VAULT.lead}</p>
-        <ol className="measure grid list-decimal gap-2 ps-4">
-          {NEW_VAULT.steps.map((step) => (
-            <li key={step}>{step}</li>
-          ))}
-        </ol>
-        <Details lines={NEW_VAULT.details} />
-        <Button onClick={onClose}>Close</Button>
-      </div>
+    <Sheet open={open} onClose={close} title={NEW_VAULT.title} side="centre">
+      <form
+        className="grid gap-4 p-4"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (busy) return;
+          const data = new FormData(e.currentTarget);
+          const name = String(data.get("name") ?? "").trim();
+          if (name === "") {
+            setProblem(NEW_VAULT.create.empty);
+            return;
+          }
+          setBusy(true);
+          setProblem(null);
+          void app.client
+            .act({ kind: "create-vault", name })
+            .then((answer) => {
+              if (answer.kind === "done") {
+                app.say(DONE.vaultCreated(name));
+                close();
+                return;
+              }
+              if (answer.kind === "no-answer") {
+                setProblem(NEW_VAULT.create.noAnswer);
+                return;
+              }
+              if (answer.reason === "vault-exists") setProblem(NEW_VAULT.create.exists);
+              else if (answer.reason === "bad-vault-name") setProblem(NEW_VAULT.create.badName);
+              else setProblem(refusalWords(answer.reason).what);
+            })
+            .finally(() => setBusy(false));
+        }}
+      >
+        <p className="measure text-muted-foreground">{NEW_VAULT.create.lead}</p>
+        <Field
+          label={NEW_VAULT.create.label}
+          name="name"
+          help={NEW_VAULT.create.help}
+          problem={problem}
+          required
+          maxLength={60}
+          autoComplete="off"
+        />
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" variant="primary" off={busy ? "The answer is on its way." : null}>
+            {NEW_VAULT.create.act}
+          </Button>
+          <Button onClick={close}>Cancel</Button>
+        </div>
+      </form>
+    </Sheet>
+  );
+}
+
+function RenameVault({
+  vault,
+  onClose,
+}: {
+  readonly vault: VaultVm | null;
+  readonly onClose: () => void;
+}): ReactNode {
+  const app = useApp();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const close = (): void => {
+    setBusy(false);
+    setProblem(null);
+    onClose();
+  };
+  return (
+    <Sheet open={vault !== null} onClose={close} title={NEW_VAULT.rename.title} side="centre">
+      {vault === null ? null : (
+        <form
+          key={vault.id}
+          className="grid gap-4 p-4"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (busy) return;
+            const data = new FormData(e.currentTarget);
+            const name = String(data.get("name") ?? "").trim();
+            if (name === "") {
+              setProblem(NEW_VAULT.create.empty);
+              return;
+            }
+            if (name === vault.name) {
+              close();
+              return;
+            }
+            setBusy(true);
+            setProblem(null);
+            void app.client
+              .act({ kind: "rename-vault", target: vault.id, name })
+              .then((answer) => {
+                if (answer.kind === "done") {
+                  app.say(DONE.vaultRenamed(name));
+                  close();
+                  return;
+                }
+                if (answer.kind === "no-answer") {
+                  setProblem(NEW_VAULT.rename.noAnswer);
+                  return;
+                }
+                if (answer.reason === "vault-exists") setProblem(NEW_VAULT.create.exists);
+                else if (answer.reason === "bad-vault-name") setProblem(NEW_VAULT.create.badName);
+                else setProblem(refusalWords(answer.reason).what);
+              })
+              .finally(() => setBusy(false));
+          }}
+        >
+          <p className="measure text-muted-foreground">{NEW_VAULT.rename.lead}</p>
+          <Field
+            label={NEW_VAULT.create.label}
+            name="name"
+            defaultValue={vault.name}
+            problem={problem}
+            required
+            maxLength={60}
+            autoComplete="off"
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" variant="primary" off={busy ? "The answer is on its way." : null}>
+              {NEW_VAULT.rename.act}
+            </Button>
+            <Button onClick={close}>Cancel</Button>
+          </div>
+        </form>
+      )}
     </Sheet>
   );
 }
@@ -226,9 +373,13 @@ export function Vaults(): ReactNode {
   const app = useApp();
   const facts = useFacts();
   const [adding, setAdding] = useState(false);
+  const [renaming, setRenaming] = useState<VaultVm | null>(null);
   const [restoring, setRestoring] = useState<VaultVm | null>(null);
   const [storage, retryStorage] = useStorage();
   const vm = vaultsModel(facts.server);
+  const canCreate = app.client.offers("create-vault");
+  const canRename = app.client.offers("rename-vault");
+  const addLabel = canCreate ? NEW_VAULT.title : NEW_VAULT.how;
   const wanted = app.route.id;
   const shown = vm.vaults.find((v) => v.id === wanted) ?? null;
   const kept = storage?.kind === "ok" ? storage.value.vaults.find((v) => v.vault === wanted) : null;
@@ -237,7 +388,7 @@ export function Vaults(): ReactNode {
       <PageHead
         title="Vaults"
         lead={vm.note}
-        action={<Button onClick={() => setAdding(true)}>{NEW_VAULT.how}</Button>}
+        action={<Button onClick={() => setAdding(true)}>{addLabel}</Button>}
       />
       {wanted !== null && shown === null ? (
         <div className="pb-4">
@@ -259,8 +410,8 @@ export function Vaults(): ReactNode {
         </Rows>
       ) : (
         <Empty
-          text={NEW_VAULT.none}
-          action={<Button onClick={() => setAdding(true)}>{NEW_VAULT.how}</Button>}
+          text={canCreate ? NEW_VAULT.noneCreate : NEW_VAULT.none}
+          action={<Button onClick={() => setAdding(true)}>{addLabel}</Button>}
         />
       )}
       {app.client.offers("storage") || facts.disk !== null ? (
@@ -274,6 +425,9 @@ export function Vaults(): ReactNode {
         footer={
           shown === null ? undefined : (
             <div className="grid gap-2">
+              {canRename ? (
+                <Button onClick={() => setRenaming(shown)}>{NEW_VAULT.rename.button}</Button>
+              ) : null}
               <Button
                 onClick={() => {
                   app.go("vaults");
@@ -316,6 +470,7 @@ export function Vaults(): ReactNode {
         )}
       </Sheet>
       <AddVault open={adding} onClose={() => setAdding(false)} />
+      <RenameVault vault={renaming} onClose={() => setRenaming(null)} />
       <RestoreVault vault={restoring} onClose={() => setRestoring(null)} />
     </>
   );

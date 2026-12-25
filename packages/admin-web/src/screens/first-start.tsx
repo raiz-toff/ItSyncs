@@ -14,7 +14,7 @@ import { Field } from "../components/ui/field.js";
 import { CommandLine, commandHelp, Unbroken } from "../components/update.js";
 import { longEnough, setupCodeProblem } from "../lib/passwords.js";
 import { problemWords, refusalWords } from "../refusals.js";
-import { AUTHENTICATOR, CODES, FIRST, PASSKEYS, UPDATES } from "../words.js";
+import { AUTHENTICATOR, CODES, FIRST, NEW_VAULT, PASSKEYS, UPDATES } from "../words.js";
 import { AddDevice } from "./add-device.js";
 
 type Step = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
@@ -58,6 +58,7 @@ export function FirstStart(): ReactNode {
   const [code, setCode] = useState("");
   const [codeProblem, setCodeProblem] = useState<SetupProblem | "no-answer" | null>(null);
   const [path, setPath] = useState("tailscale");
+  const [address, setAddress] = useState<string | null>(first?.address ?? null);
   const [test, setTest] = useState<"reached" | string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [second, setSecond] = useState<string | null>(null);
@@ -65,7 +66,8 @@ export function FirstStart(): ReactNode {
   const [codes, setCodes] = useState<readonly string[] | null>(null);
   const [settingUp, setSettingUp] = useState(false);
   if (first === null) return null;
-  const afterPasskey: Step = client.offers("create-vault") ? 6 : 7;
+  const vaultsConfigured = snapshot.facts?.settings.vaultsExplicit === true;
+  const afterPasskey: Step = client.offers("create-vault") && !vaultsConfigured ? 6 : 7;
   const afterApp = (): Step => (client.offers("passkeys") ? 5 : afterPasskey);
   const afterCodes = (): Step => (client.offers("authenticator") ? 4 : afterApp());
 
@@ -156,17 +158,25 @@ export function FirstStart(): ReactNode {
         className="grid gap-4"
         noValidate
         onSubmit={form(async (data) => {
+          const raw = String(data.get("address") ?? "").trim();
+          const normalized =
+            raw === "" || /^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`;
           if (test === "reached") {
-            if (first.secure) return setStep(2);
+            if (first.secure) {
+              setAddress(normalized);
+              return setStep(2);
+            }
             return setProblem(FIRST.https.plain);
           }
-          const answer = await client.selfTest(String(data.get("address") ?? ""));
+          const answer = await client.selfTest(normalized);
           if (answer.kind !== "ok")
             setProblem(`${NO_ANSWER.safe} The server gave no answer. Try again.`);
-          else
+          else {
+            if (answer.value.reached) setAddress(normalized);
             setTest(
               answer.value.reached ? "reached" : (answer.value.cause ?? FIRST.https.notReached),
             );
+          }
         })}
       >
         <Title>{FIRST.https.title}</Title>
@@ -203,7 +213,7 @@ export function FirstStart(): ReactNode {
           name="address"
           type="url"
           inputMode="url"
-          defaultValue={first.address ?? ""}
+          defaultValue={address ?? first.address ?? ""}
           help="The address you type on your devices. It starts with https."
           problem={problem}
           required
@@ -236,7 +246,7 @@ export function FirstStart(): ReactNode {
           const two = String(data.get("again") ?? "");
           if (!longEnough(one)) return setProblem(FIRST.password.short);
           if (one !== two) return setSecond(FIRST.password.different);
-          const answer = await client.createAdmin(one);
+          const answer = await client.createAdmin(one, address);
           if (answer.kind === "done") {
             const made = await client.newRecoveryCodes(null);
             if (made.kind === "made") setCodes(made.codes);
@@ -329,8 +339,14 @@ export function FirstStart(): ReactNode {
         onSubmit={form(async (data) => {
           const name = String(data.get("name") ?? "").trim();
           if (name === "") return setProblem(FIRST.vault.empty);
-          const answer = await client.act({ kind: "create-vault", name });
+          const answer = await client.act({ kind: "create-vault", name, firstStart: true });
           if (answer.kind === "done") return setStep(7);
+          if (answer.kind === "refused" && answer.reason === "vault-exists") {
+            return setProblem(NEW_VAULT.create.exists);
+          }
+          if (answer.kind === "refused" && answer.reason === "bad-vault-name") {
+            return setProblem(NEW_VAULT.create.badName);
+          }
           setProblem(
             answer.kind === "no-answer"
               ? "The server gave no answer. It is not known whether the vault was made. Try again."

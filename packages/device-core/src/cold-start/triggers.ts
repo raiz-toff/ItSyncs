@@ -46,6 +46,7 @@ import {
 import { bindingOf, isLive, neverHeld, newOperationId, runEffects } from "../core.js";
 import { EMPTY_LINE } from "../list.js";
 import { Draft } from "../mirror.js";
+import { pulledExclusion } from "../pull/released.js";
 import { localPathOfCreate } from "../queue/base-resolution.js";
 import { withOfferedCopies } from "../queue/record.js";
 import type { ColdStartCause, DeviceState, ReconcileWork } from "../state.js";
@@ -223,7 +224,42 @@ export function recordColdStart(state: DeviceState, env: DeviceEnv): DeviceState
   }
   const store = state.store;
   const existing = store.state.coldStart;
-  if (existing !== null && cause === "resume") return marked;
+  if (existing !== null && cause === "resume") {
+    const resumeDraft = new Draft(store);
+    keepExcludedCopies(state, resumeDraft, existing.beganUnder ?? store.state.epoch?.epoch ?? null);
+    const rules = state.capabilities.rules;
+    const removedExcluded = new Set<string>();
+    for (const binding of store.bindings) {
+      if (!isLive(binding) || !neverHeld(binding)) continue;
+      const excluded =
+        (rules !== null && !state.settings.capabilities.inSelectiveSync(rules, binding.path)) ||
+        excludedAhead(state, binding.path);
+      if (!excluded) continue;
+      resumeDraft.putExclusion(
+        pulledExclusion(binding.fileId, binding.path, "excluded", {
+          revision: binding.base,
+          hash: binding.baseHash,
+        }),
+      );
+      resumeDraft.removeBinding(binding.fileId);
+      removedExcluded.add(binding.fileId);
+    }
+    if (removedExcluded.size > 0) {
+      for (const intent of store.intents) {
+        if (
+          intent.fileId !== undefined &&
+          intent.fileId !== null &&
+          removedExcluded.has(intent.fileId)
+        ) {
+          resumeDraft.removeIntent(intent.intentId);
+          resumeDraft.dropStagedIfUnused(intent.contentHash);
+        }
+      }
+    }
+    return resumeDraft.isEmpty()
+      ? marked
+      : runEffects(marked, [{ kind: "device-commit", transaction: resumeDraft.transaction() }]);
+  }
   const draft = new Draft(store);
   const frozen = freezeQueue(store, env, existing?.frozenOffers ?? []);
   for (const item of store.queue) {

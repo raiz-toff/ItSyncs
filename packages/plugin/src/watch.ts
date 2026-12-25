@@ -44,6 +44,7 @@ export class StoreWatch {
   readonly #paths = new Map<FileId, VaultPath>();
   readonly #queue = new Map<OperationId, QueueItem>();
   #keptCopies: readonly KeptCopy[] = [];
+  #frozenPaths: readonly VaultPath[] = [];
 
   constructor(changed: () => void) {
     this.#changed = changed;
@@ -91,9 +92,11 @@ export class StoreWatch {
     };
     for (const item of this.#queue.values()) {
       if (item.status === "cleared" || item.status === "discarded") continue;
+      if (item.status === "reconciling" && this.#frozenPaths.length > 0) continue;
       if (item.lastPath != null) out.push(item.lastPath);
       else of(item.target);
     }
+    for (const path of this.#frozenPaths) out.push(path);
     return out;
   }
 
@@ -139,6 +142,7 @@ export class StoreWatch {
     ];
     for (const map of maps) map.clear();
     this.#keptCopies = [];
+    this.#frozenPaths = [];
     if (snapshot !== null) {
       this.#apply({
         state: snapshot.state,
@@ -153,7 +157,10 @@ export class StoreWatch {
   }
 
   #apply(t: DeviceTransaction): void {
-    if (t.state !== undefined) this.#keptCopies = t.state.keptCopies ?? [];
+    if (t.state !== undefined) {
+      this.#keptCopies = t.state.keptCopies ?? [];
+      this.#frozenPaths = (t.state.coldStart?.frozenOffers ?? []).map((o) => o.path);
+    }
     for (const id of t.removeQueue ?? []) this.#queue.delete(id);
     for (const item of t.putQueue ?? []) this.#queue.set(item.operationId, item);
     for (const file of t.removeBindings ?? []) this.#paths.delete(file);

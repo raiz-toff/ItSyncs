@@ -79,6 +79,13 @@ export interface InterfaceEnvironment {
   activePath(): string | null;
   /** The paths of the files open in a view of Obsidian now. */
   openPaths(): readonly string[];
+  /** Scans a QR code with the device's camera or an image, when the platform supports it. */
+  scanQr?(): Promise<
+    | { readonly kind: "scanned"; readonly raw: string }
+    | { readonly kind: "cancelled" }
+    | { readonly kind: "denied" }
+    | { readonly kind: "unavailable" }
+  >;
 }
 
 export type { DomNode };

@@ -354,6 +354,9 @@ const STATUS_SHORT: Readonly<Record<string, string>> = {
   [BUTTON.update]: "Update",
   [BUTTON.copyDetails]: "Copy",
   [BUTTON.serverPage]: BUTTON.serverPageShort,
+  "Resume sync": "Resume",
+  "Read and choose": "Read",
+  "Review first sync": "Review",
 };
 
 function statusRow(vm: StatusVm): NativeSettingRow {
@@ -449,7 +452,7 @@ export function deviceNameProblem(name: string): string | null {
   if (trimmed === "") return DEVICE.nameEmpty;
   if (trimmed.length > 100) return DEVICE.nameLong;
   // biome-ignore lint/suspicious/noControlCharactersInRegex: these are what it looks for
-  return /[ --]/.test(trimmed) ? DEVICE.nameSigns : null;
+  return /[\u0000-\u001f\u007f-\u009f]/.test(trimmed) ? DEVICE.nameSigns : null;
 }
 
 /**

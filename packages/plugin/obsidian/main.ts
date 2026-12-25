@@ -182,6 +182,7 @@ export default class SyncPrototype extends obsidian.Plugin {
         });
         return open;
       },
+      ...(canDetectQr() ? { scanQr: () => scanQrWithModal(this.app) } : {}),
       openSettings: () => {
         const { setting } = this.app as unknown as {
           setting?: { open(): void; openTabById(id: string): void };
@@ -268,4 +269,167 @@ class SyncTab extends obsidian.PluginSettingTab {
     this.#sync.settingsHidden();
     super.hide();
   }
+}
+
+interface BarcodeDetectorLike {
+  detect(source: ImageBitmapSource): Promise<readonly { readonly rawValue?: string }[]>;
+}
+
+type BarcodeDetectorCtor = new (options: {
+  readonly formats: readonly string[];
+}) => BarcodeDetectorLike;
+
+function qrDetectorCtor(): BarcodeDetectorCtor | null {
+  const ctor = (window as unknown as { BarcodeDetector?: BarcodeDetectorCtor }).BarcodeDetector;
+  return typeof ctor === "function" ? ctor : null;
+}
+
+function canDetectQr(): boolean {
+  return qrDetectorCtor() !== null;
+}
+
+function scanQrWithModal(
+  app: obsidian.App,
+): Promise<
+  | { readonly kind: "scanned"; readonly raw: string }
+  | { readonly kind: "cancelled" }
+  | { readonly kind: "denied" }
+  | { readonly kind: "unavailable" }
+> {
+  const Detector = qrDetectorCtor();
+  if (Detector === null) return Promise.resolve({ kind: "unavailable" });
+  return new Promise((resolve) => {
+    let settled = false;
+    let stream: MediaStream | null = null;
+    let timer: number | null = null;
+    const detector = new Detector({ formats: ["qr_code"] });
+
+    const finish = (
+      outcome:
+        | { readonly kind: "scanned"; readonly raw: string }
+        | { readonly kind: "cancelled" }
+        | { readonly kind: "denied" }
+        | { readonly kind: "unavailable" },
+    ): void => {
+      if (settled) return;
+      settled = true;
+      resolve(outcome);
+    };
+
+    const modal = new obsidian.Modal(app);
+    modal.onOpen = (): void => {
+      modal.titleEl.textContent = "Scan QR code";
+      const box = activeDocument.createElement("div");
+      box.setAttribute("class", "itsyncs-root itsyncs-qr-scan");
+      modal.contentEl.appendChild(box);
+      const hint = activeDocument.createElement("p");
+      hint.textContent =
+        "Point the camera at the QR code shown under Add a device on the admin page.";
+      box.appendChild(hint);
+      const video = activeDocument.createElement("video");
+      video.setAttribute("class", "itsyncs-qr-video");
+      video.muted = true;
+      video.autoplay = true;
+      video.playsInline = true;
+      box.appendChild(video);
+
+      const fileInput = activeDocument.createElement("input");
+      fileInput.setAttribute("class", "itsyncs-qr-file");
+      fileInput.type = "file";
+      fileInput.accept = "image/*";
+      fileInput.setAttribute("capture", "environment");
+      box.appendChild(fileInput);
+      fileInput.addEventListener("change", () => {
+        const picked = fileInput.files?.[0];
+        if (picked === undefined) return;
+        void createImageBitmap(picked)
+          .then(async (bitmap) => {
+            try {
+              const found = await detector.detect(bitmap);
+              const raw = found.find(
+                (item) => typeof item.rawValue === "string" && item.rawValue !== "",
+              )?.rawValue;
+              if (raw !== undefined) {
+                finish({ kind: "scanned", raw });
+                modal.close();
+              } else {
+                hint.textContent =
+                  "No QR code was found in that image. Try another photo, or point the camera at the screen.";
+              }
+            } finally {
+              bitmap.close();
+            }
+          })
+          .catch(() => {
+            hint.textContent = "That image could not be read. Try another photo.";
+          });
+      });
+
+      const photoRow = new obsidian.Setting(modal.contentEl);
+      photoRow.addButton((b) =>
+        b.setButtonText("Choose an image instead").onClick(() => fileInput.click()),
+      );
+      const cancelRow = new obsidian.Setting(modal.contentEl);
+      cancelRow.addButton((b) =>
+        b.setButtonText("Cancel").onClick(() => {
+          finish({ kind: "cancelled" });
+          modal.close();
+        }),
+      );
+
+      if (navigator.mediaDevices?.getUserMedia === undefined) {
+        hint.textContent =
+          "Live camera access is not available here. Choose an image of the QR code instead.";
+        return;
+      }
+      void navigator.mediaDevices
+        .getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false })
+        .then(async (opened) => {
+          if (settled) {
+            for (const track of opened.getTracks()) track.stop();
+            return;
+          }
+          stream = opened;
+          video.srcObject = opened;
+          await Promise.resolve(video.play?.()).catch(() => {});
+          timer = window.setInterval(() => {
+            if (settled || (typeof video.readyState === "number" && video.readyState < 2)) return;
+            void detector
+              .detect(video)
+              .then((found) => {
+                const raw = found.find(
+                  (item) => typeof item.rawValue === "string" && item.rawValue !== "",
+                )?.rawValue;
+                if (raw !== undefined) {
+                  finish({ kind: "scanned", raw });
+                  modal.close();
+                }
+              })
+              .catch(() => {});
+          }, 180);
+        })
+        .catch((err: unknown) => {
+          const name = err instanceof Error ? err.name : "";
+          if (name === "NotAllowedError" || name === "SecurityError") {
+            finish({ kind: "denied" });
+            modal.close();
+            return;
+          }
+          hint.textContent =
+            "The camera could not be opened. You can still choose an image of the QR code below.";
+        });
+    };
+
+    modal.onClose = (): void => {
+      if (timer !== null) window.clearInterval(timer);
+      timer = null;
+      if (stream !== null) {
+        for (const track of stream.getTracks()) track.stop();
+        stream = null;
+      }
+      modal.contentEl.replaceChildren();
+      finish({ kind: "cancelled" });
+    };
+    modal.open();
+  });
 }

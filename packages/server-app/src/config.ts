@@ -17,8 +17,10 @@ export interface AppConfig {
   readonly logLevel: LogLevel;
   /** The Unix socket, or on Windows the named pipe, the command line talks to. */
   readonly controlSocket: string;
-  /** The vaults this server serves. The prototype has no web UI that creates one. */
+  /** The vaults this server serves. */
   readonly vaults: readonly VaultId[];
+  /** True when `ITSYNCS_VAULTS` was explicitly set in the environment rather than defaulted. */
+  readonly vaultsExplicit?: boolean;
   /** Proxies whose forwarded headers are believed. */
   readonly trustedProxies: BlockList;
   /** Host names answered. Empty answers every name. */
@@ -151,6 +153,7 @@ export function loadConfig(given: Readonly<Record<string, string | undefined>>):
   if (!(LOG_LEVELS as readonly string[]).includes(logLevel)) {
     throw new ConfigError(`ITSYNCS_LOG_LEVEL must be one of ${LOG_LEVELS.join(", ")}`);
   }
+  const vaultsExplicit = env.ITSYNCS_VAULTS !== undefined && env.ITSYNCS_VAULTS.trim() !== "";
   const vaults = listOf(read("ITSYNCS_VAULTS", "notes"));
   if (vaults.length === 0 || !vaults.every(isVaultName) || new Set(vaults).size !== vaults.length) {
     throw new ConfigError(
@@ -188,6 +191,7 @@ export function loadConfig(given: Readonly<Record<string, string | undefined>>):
     logLevel: logLevel as LogLevel,
     controlSocket: read("ITSYNCS_CONTROL_SOCKET", DEFAULT_SOCKET),
     vaults,
+    vaultsExplicit,
     trustedProxies: parseProxies(listOf(read("ITSYNCS_TRUSTED_PROXIES", ""))),
     allowedHosts: listOf(read("ITSYNCS_ALLOWED_HOSTS", "")).map((name) => name.toLowerCase()),
     allowPlainHttp: isYes("ITSYNCS_ALLOW_PLAIN_HTTP"),
@@ -205,7 +209,7 @@ export function loadConfig(given: Readonly<Record<string, string | undefined>>):
 }
 
 /** The path of an address, with a slash at its end. It is compared with what a client asks for. */
-function basePathOf(address: string): string {
+export function basePathOf(address: string): string {
   const { pathname, search, hash } = new URL(address);
   if (search !== "" || hash !== "" || !/^(?:\/[A-Za-z0-9._~-]+)*\/?$/.test(pathname)) {
     throw new ConfigError("ITSYNCS_PUBLIC_URL may have a simple path and nothing after it");
@@ -224,4 +228,64 @@ export function isHttpUrl(text: string): boolean {
   if (!URL.canParse(text)) return false;
   const { protocol, username, password } = new URL(text);
   return (protocol === "https:" || protocol === "http:") && username === "" && password === "";
+}
+
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+export type NormalizedPublicUrl =
+  | { readonly ok: true; readonly url: string }
+  | { readonly ok: false; readonly reason: "bad-server-address" | "https-required" };
+
+/**
+ * Validates and normalizes a public server URL entered in the Admin Center. Bare hostnames default
+ * to `https://`. Plain `http://` is accepted only on loopback or when `allowPlainHttp` is enabled.
+ */
+export function normalizePublicUrl(typed: string, allowPlainHttp = false): NormalizedPublicUrl {
+  const bare = typed.trim();
+  if (bare === "" || bare.length > 300) return { ok: false, reason: "bad-server-address" };
+  const candidate = /^[a-z][a-z0-9+.-]*:\/\//i.test(bare) ? bare : `https://${bare}`;
+  if (!URL.canParse(candidate)) return { ok: false, reason: "bad-server-address" };
+  const parsed = new URL(candidate);
+  if (
+    parsed.username !== "" ||
+    parsed.password !== "" ||
+    parsed.search !== "" ||
+    parsed.hash !== ""
+  ) {
+    return { ok: false, reason: "bad-server-address" };
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    return { ok: false, reason: "bad-server-address" };
+  }
+  if (!/^(?:\/[A-Za-z0-9._~-]+)*\/?$/.test(parsed.pathname)) {
+    return { ok: false, reason: "bad-server-address" };
+  }
+  if (
+    parsed.protocol === "http:" &&
+    !allowPlainHttp &&
+    !LOOPBACK_HOSTS.has(parsed.hostname.toLowerCase())
+  ) {
+    return { ok: false, reason: "https-required" };
+  }
+  const cleanPath = parsed.pathname.replace(/\/+$/, "");
+  return { ok: true, url: `${parsed.origin}${cleanPath}` };
+}
+
+/** Derives a unique, filesystem-safe `VaultId` (`[a-z0-9-]`, max 64 chars) from a display name. */
+export function slugifyVaultId(displayName: string, existing: ReadonlySet<string>): VaultId {
+  const normalized = displayName
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 56)
+    .replace(/-+$/g, "");
+  const base = normalized === "" ? "vault" : normalized;
+  let candidate = base;
+  let suffix = 2;
+  while (existing.has(candidate) || !isVaultName(candidate)) {
+    candidate = `${base}-${suffix++}`;
+  }
+  return candidate;
 }

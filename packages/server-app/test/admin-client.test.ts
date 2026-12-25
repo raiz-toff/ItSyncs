@@ -63,6 +63,10 @@ interface Client {
     readonly pairing?: { readonly id: string; readonly shortCode: string; readonly link: string };
   }>;
   pairState(id: string): Promise<Read<{ readonly kind: string; readonly deviceName?: string }>>;
+  setServerAddress(
+    address: string | null,
+    proof: { readonly password: string | null; readonly second: unknown },
+  ): Promise<Answer>;
   signIn(password: string): Promise<Answer>;
   checkCode(code: string): Promise<{ readonly kind: string; readonly problem?: string }>;
   selfTest(address: string): Promise<Read<{ readonly reached: boolean }>>;
@@ -301,13 +305,46 @@ test("everything the page shows, from a server with something in it", async (t) 
   assert.equal(client.getSnapshot().facts.settings.defaultSet, "warm-paper");
   await done({ kind: "remove-device", target: phone.state.device });
   assert.equal(client.getSnapshot().facts.server.devices.length, 1);
-  for (const kind of ["keep-both", "create-vault"]) {
+  for (const kind of ["keep-both"]) {
     assert.equal(client.offers(kind), false, kind);
   }
-  // A server with a data folder makes backups and exports for the page.
-  for (const kind of ["backup-now", "export-vault"]) {
+  // A server with a data folder makes backups, exports, vaults, and address updates for the page.
+  for (const kind of [
+    "backup-now",
+    "export-vault",
+    "create-vault",
+    "rename-vault",
+    "server-address",
+  ]) {
     assert.equal(client.offers(kind), true, kind);
   }
+  await done({ kind: "create-vault", name: "Work Notes" });
+  assert.ok(
+    client
+      .getSnapshot()
+      .facts.server.vaults.some(
+        (v: { id: string; name: string }) => v.id === "work-notes" && v.name === "Work Notes",
+      ),
+  );
+  await done({ kind: "rename-vault", target: "work-notes", name: "Team Notes" });
+  assert.ok(
+    client
+      .getSnapshot()
+      .facts.server.vaults.some(
+        (v: { id: string; name: string }) => v.id === "work-notes" && v.name === "Team Notes",
+      ),
+  );
+  assert.deepEqual(
+    await client.setServerAddress("https://notes.tail1234.ts.net", {
+      password: null,
+      second: null,
+    }),
+    { kind: "done" },
+  );
+  assert.equal(client.getSnapshot().facts.settings.address, "https://notes.tail1234.ts.net");
+  const pairedAfterAddress = await client.pair("work-notes");
+  assert.equal(pairedAfterAddress.kind, "made");
+  assert.match(pairedAfterAddress.pairing?.link ?? "", /notes\.tail1234\.ts\.net/);
 });
 
 test("held deletes, more than one page of them, and a version put back", async (t) => {

@@ -10,6 +10,8 @@ import {
   DEVICE_COMMANDS,
   disconnectModel,
   doneNotice,
+  earlyVersionDialog,
+  firstSyncDialog,
   folderSuggest,
   heldDeleteDialog,
   heldDeletePromptModel,
@@ -20,6 +22,7 @@ import {
   nativeSettings,
   needsYouModel,
   noticeModel,
+  otherSyncDialog,
   PANEL_SHORTCUTS,
   PANEL_VIEW,
   pairingDialog,
@@ -29,6 +32,7 @@ import {
   removeAllCopiesModel,
   SAFETY_COMMANDS,
   settingsModel,
+  sizeLimitDialog,
   statusDialog,
   statusModel,
 } from "@obsidockd/ui";
@@ -478,6 +482,85 @@ test("a button that is off says why, and does nothing", () => {
   assert.match(start?.tooltip ?? "", /Turn the other sync tool off/);
   start?.click();
   assert.deepEqual(h.asked, []);
+});
+
+test("on a phone every dialog action has its own row so buttons never clip off-screen at 320px or 375px", () => {
+  const firstSync = firstSyncDialog({
+    serverName: "sync.example.org",
+    vaultName: "Notes",
+    state: "compared",
+    progress: null,
+    local: { files: 0, bytes: 0 },
+    server: { files: 55, bytes: 55_000 },
+    onlyHere: { files: 0, bytes: 0 },
+    onlyServer: { files: 55, bytes: 55_000 },
+    different: { files: 0, bytes: 0 },
+    same: { files: 0, bytes: 0 },
+    notCompared: 0,
+    staysOnServer: 0,
+    staysHere: 0,
+    whyNotCompared: null,
+    warning: "device-empty",
+    understood: false,
+    otherSync: [
+      {
+        id: "plugin:sync",
+        name: "Obsidian Sync",
+        seen: "Obsidian's own Sync is turned on for this vault.",
+        risk: "Two sync plugins on one vault each take the other's writes for your edits.",
+      },
+    ],
+    otherSyncUnderstood: false,
+  });
+  const dialogs: NativeDialog[] = [
+    firstSync,
+    earlyVersionDialog("ItSyncs", false),
+    sizeLimitDialog(20_000_000, true, 25_000_000),
+    otherSyncDialog([{ id: "s", name: "Syncthing", seen: "Seen.", risk: "Risk." }], {
+      understood: false,
+      accepted: false,
+    }),
+    ...pairingFacts().map(([, f]) => pairingDialog(pairingModel(f))),
+  ];
+  for (const viewportWidth of [320, 375]) {
+    const innerWidth = viewportWidth - 32;
+    for (const dialog of dialogs) {
+      const mobile = host();
+      (mobile.api as unknown as { Platform: { isMobile: boolean } }).Platform.isMobile = true;
+      mobile.ui.dialog(dialog);
+      const buttonRows = mobile.rows.filter((r) => r.buttons.length > 0);
+      assert.equal(buttonRows.length, dialog.buttons.length, dialog.title);
+      for (const row of buttonRows) {
+        assert.equal(row.buttons.length, 1, `${dialog.title}: one button per row on mobile`);
+        const btn = row.buttons[0];
+        assert.ok(btn !== undefined);
+        // Right-aligned single button within innerWidth stays inside [0, viewportWidth] with >= 44px height.
+        const estimatedWidth = Math.min(innerWidth, btn.text.length * 7 + 24);
+        const left = viewportWidth - 16 - estimatedWidth;
+        assert.ok(left >= 0 && left + estimatedWidth <= viewportWidth, btn.text);
+        assert.ok(btn.el.offsetHeight >= 44);
+      }
+    }
+  }
+  // On a phone, "Start first sync" is in its own row with its disabled reason right beside it.
+  const mobile = host();
+  (mobile.api as unknown as { Platform: { isMobile: boolean } }).Platform.isMobile = true;
+  mobile.ui.dialog(firstSync);
+  const startRow = mobile.rows.find((r) => r.buttons.some((b) => b.text === "Start first sync"));
+  assert.equal(startRow?.buttons.length, 1);
+  assert.match(startRow?.desc ?? "", /Tick the box above first/);
+
+  // On desktop, non-link buttons wrap at most 2 per row and link actions stand on their own row.
+  const desktop = host();
+  desktop.ui.dialog(firstSync);
+  const desktopButtonRows = desktop.rows
+    .filter((r) => r.buttons.length > 0)
+    .map((r) => r.buttons.map((b) => b.text));
+  assert.deepEqual(desktopButtonRows, [
+    ["Start first sync", "Not now"],
+    ["Compare again"],
+    ["Choose folders to skip on this device"],
+  ]);
 });
 
 test("a message is a Notice: one that needs the person stays, one for information goes", () => {

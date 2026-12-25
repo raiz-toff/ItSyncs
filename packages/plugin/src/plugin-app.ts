@@ -89,7 +89,7 @@ import {
   shortcutsDialog,
   sizeLimitChoices,
   sizeLimitDialog,
-  skipFolderModel,
+  skipFolderDialog,
   skippableFolders,
   statusDialog,
   TEST_VAULT,
@@ -246,6 +246,7 @@ export class PluginApp {
   #comparing: string | null = null;
   #settings: unknown = null;
   readonly #watches: EventRefLike[] = [];
+  readonly #droppedWhilePaused = new Set<string>();
   /** Why the note of the test vault does not open the vault, or null when it does. */
   #guardWhy: GuardRefusal | null;
   /** The answer the plugin's entry read, used once at the start instead of a second read. */
@@ -306,6 +307,9 @@ export class PluginApp {
       appName: APP_NAME,
       guard: this.guard,
       release: this.release,
+      ...(ui.scanQr === undefined
+        ? {}
+        : { scanQr: () => ui.scanQr?.() ?? Promise.resolve({ kind: "unavailable" as const }) }),
       firstSync: (record, changed) => this.#firstSync(record, changed),
       syncBeside: (found) => this.#syncBeside(found),
       log: this.log,
@@ -707,7 +711,23 @@ export class PluginApp {
     this.#runtime = runtime;
     this.#draw();
     const why = await runtime.start();
-    if (why === "another-copy" && !last && this.#runtime === runtime) this.#runtime = null;
+    if (why === "another-copy" && !last && this.#runtime === runtime) {
+      this.#runtime = null;
+      return why;
+    }
+    if (why === null && this.#runtime === runtime && this.#droppedWhilePaused.size > 0) {
+      const skipped = this.preferences.get().skippedFolders;
+      for (const folder of this.#droppedWhilePaused) {
+        if (skipped.includes(folder)) {
+          runtime.choose({
+            item: "excluded-folder",
+            folder: folder as VaultPath,
+            choice: "drop-unsent",
+          });
+        }
+      }
+      this.#droppedWhilePaused.clear();
+    }
     return why;
   }
 
@@ -1189,6 +1209,15 @@ export class PluginApp {
         this.#hide();
         this.#setFolders(withFolder(this.preferences.get().skippedFolders, target), target, true);
         return;
+      case "skip-folder-unsent":
+        this.#hide();
+        this.#setFolders(
+          withFolder(this.preferences.get().skippedFolders, target),
+          target,
+          true,
+          true,
+        );
+        return;
       case "remove-folder":
         this.#setFolders(
           withoutFolder(this.preferences.get().skippedFolders, target),
@@ -1245,15 +1274,20 @@ export class PluginApp {
     }
     const unsent = this.#runtime?.lists.unsentPaths() ?? [];
     const waiting = folderFacts([folder], [], [], unsent)[folder]?.unsent ?? 0;
-    if (waiting > 0) this.#show(confirmDialog(skipFolderModel(folder, waiting)));
-    else this.#setFolders(withFolder(skipped, folder), folder, true);
+    if (waiting > 0) this.#show(skipFolderDialog(folder, waiting));
+    else this.#setFolders(withFolder(skipped, folder), folder, true, this.#runtime === null);
   }
 
   /**
    * The rule is kept before the core is told, so its next read finds it. A rule that could not be
    * kept is not told to the core at all: the core goes on with the rule it has.
    */
-  #setFolders(next: readonly string[], folder: string, skipping: boolean): void {
+  #setFolders(
+    next: readonly string[],
+    folder: string,
+    skipping: boolean,
+    dropUnsent = false,
+  ): void {
     const before = this.preferences.get().skippedFolders;
     if (next.length === before.length && next.every((each, i) => each === before[i])) return;
     try {
@@ -1264,6 +1298,19 @@ export class PluginApp {
       return;
     }
     this.log.write("rules-changed", { skipped: next.length });
+    if (skipping && dropUnsent) {
+      if (this.#runtime !== null) {
+        this.#runtime.choose({
+          item: "excluded-folder",
+          folder: folder as VaultPath,
+          choice: "drop-unsent",
+        });
+      } else {
+        this.#droppedWhilePaused.add(folder);
+      }
+    } else if (!skipping) {
+      this.#droppedWhilePaused.delete(folder);
+    }
     this.#runtime?.rulesChanged();
     this.#pairing.rulesChanged();
     this.#native.notice(

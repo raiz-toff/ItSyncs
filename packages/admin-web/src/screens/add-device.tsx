@@ -37,6 +37,13 @@ export function Qr({
   );
 }
 
+/** Extracts the `server` URL parameter from an `obsidian://itsyncs?...` pairing link, if present. */
+function linkServerAddress(link: string | null): string | null {
+  if (link === null || !URL.canParse(link)) return null;
+  const server = new URL(link).searchParams.get("server");
+  return server !== null && server.trim() !== "" ? server.trim() : null;
+}
+
 export function AddDevice({
   open,
   onClose,
@@ -229,42 +236,82 @@ export function AddDevice({
             ))}
           </RadioGroup.Root>
         )}
-        {vm.code === null ? null : (
-          <div className="grid justify-items-center gap-4 rounded-md border border-border bg-card p-4">
-            {pairing?.link === null || pairing?.link === undefined ? null : (
-              <Qr link={pairing.link} />
-            )}
-            <p className="font-mono text-2xl font-bold tracking-wide" translate="no">
-              <span className="sr-only">Code: </span>
-              {groupCode(vm.code)}
-            </p>
-            {lost ? (
-              <div role="alert" className="grid justify-items-center gap-2">
-                <p className="measure flex gap-2 text-attention">
-                  <Icon name="triangle-alert" />
-                  <span>{PAIR.lost}</span>
-                </p>
-                <Button
-                  busy={checking ? LOADING.more : null}
-                  onClick={() => {
-                    setChecking(true);
-                    void check.current().finally(() => setChecking(false));
-                  }}
-                >
-                  {PAIR.tryAgain}
-                </Button>
-              </div>
-            ) : (
-              <p role="status" className="flex items-center gap-2 text-muted-foreground">
-                <Icon name="refresh-cw" className="animate-turn" />
-                {vm.waiting}
-              </p>
-            )}
-          </div>
-        )}
-        {vm.link === null || step !== "code" ? null : (
-          <Button onClick={() => void copyText(app, vm.link ?? "")}>Copy link</Button>
-        )}
+        {vm.code === null
+          ? null
+          : (() => {
+              const shownCode = groupCode(vm.code);
+              const serverAddress =
+                linkServerAddress(pairing?.link ?? null) ??
+                app.snapshot.facts?.settings.address ??
+                (typeof window !== "undefined" ? window.location.origin : null);
+              return (
+                <div className="grid gap-4 rounded-md border border-border bg-card p-4">
+                  {pairing?.link === null || pairing?.link === undefined ? null : (
+                    <div className="grid justify-items-center">
+                      <Qr link={pairing.link} />
+                    </div>
+                  )}
+                  {serverAddress === null ? null : (
+                    <div className="grid gap-2 border-t border-border pt-3">
+                      <p className="text-xs font-semibold text-muted-foreground">{PAIR.address}</p>
+                      <p className="break-all font-mono text-sm" translate="no">
+                        {serverAddress}
+                      </p>
+                      <div>
+                        <Button
+                          onClick={() => void copyText(app, serverAddress, PAIR.addressCopied)}
+                        >
+                          {PAIR.copyAddress}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                  <div className="grid gap-2 border-t border-border pt-3">
+                    <p className="text-xs font-semibold text-muted-foreground">{PAIR.code}</p>
+                    <p className="font-mono text-2xl font-bold tracking-wide" translate="no">
+                      <span className="sr-only">Code: </span>
+                      {shownCode}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button onClick={() => void copyText(app, shownCode, PAIR.codeCopied)}>
+                        {PAIR.copyCode}
+                      </Button>
+                      {vm.link === null || step !== "code" ? null : (
+                        <Button onClick={() => void copyText(app, vm.link ?? "")}>Copy link</Button>
+                      )}
+                    </div>
+                  </div>
+                  {lost ? (
+                    <div
+                      role="alert"
+                      className="grid justify-items-center gap-2 border-t border-border pt-3"
+                    >
+                      <p className="measure flex gap-2 text-attention">
+                        <Icon name="triangle-alert" />
+                        <span>{PAIR.lost}</span>
+                      </p>
+                      <Button
+                        busy={checking ? LOADING.more : null}
+                        onClick={() => {
+                          setChecking(true);
+                          void check.current().finally(() => setChecking(false));
+                        }}
+                      >
+                        {PAIR.tryAgain}
+                      </Button>
+                    </div>
+                  ) : (
+                    <p
+                      role="status"
+                      className="flex items-center gap-2 border-t border-border pt-3 text-muted-foreground"
+                    >
+                      <Icon name="refresh-cw" className="animate-turn" />
+                      {vm.waiting}
+                    </p>
+                  )}
+                </div>
+              );
+            })()}
         {step === "code" && state === null ? (
           <p className="measure text-sm text-muted-foreground">{PAIR.watch}</p>
         ) : null}

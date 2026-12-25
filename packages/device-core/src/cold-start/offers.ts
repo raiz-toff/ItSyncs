@@ -68,6 +68,7 @@ import {
   PRESERVING_OUTCOMES,
   pause,
   progressOf,
+  rulesAheadDue,
   sendColdStart,
   withDecided,
   withWork,
@@ -175,6 +176,8 @@ export function onOfferRead(
 ): DeviceState {
   // The file went away. Nothing is offered or deleted (FR-070).
   if (bytes === null) return dropCandidate(state, job.path);
+  // If the rules changed while the file was read, read the updated rules before hashing or staging.
+  if (rulesAheadDue(state)) return endJob(state);
   const next: ColdStartJob = {
     kind: "cold-start",
     stage: "offer-hash",

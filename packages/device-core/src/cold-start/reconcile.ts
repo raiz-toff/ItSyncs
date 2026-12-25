@@ -798,6 +798,21 @@ function onDownloadStaged(state: DeviceState, job: Downloading): DeviceState {
 
 /** Applies a recorded intent again after a crash. Applying twice equals applying once. */
 function startApply(state: DeviceState, intent: VaultIntent): DeviceState {
+  const store = storeOf(state);
+  const binding = downloadOf(store, intent);
+  if (binding !== undefined && exclusionFor(state, intent.path, 0) === "excluded") {
+    const draft = new Draft(store);
+    draft.removeIntent(intent.intentId);
+    draft.putExclusion(
+      pulledExclusion(binding.fileId, binding.path, "excluded", {
+        revision: binding.base,
+        hash: binding.baseHash,
+      }),
+    );
+    draft.removeBinding(binding.fileId);
+    if (!offeredAsCopy(state, intent.contentHash)) draft.dropStagedIfUnused(intent.contentHash);
+    return runEffects(state, commitEffect(draft.transaction()));
+  }
   const next: ColdStartJob = { kind: "cold-start", stage: "apply", intentId: intent.intentId };
   return startJob(state, next, [{ kind: "vault-apply", intent }]);
 }

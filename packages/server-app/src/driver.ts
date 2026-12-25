@@ -153,6 +153,28 @@ export class ServerDriver {
     return this.#halted;
   }
 
+  /** Notes a vault opened after startup so periodic retention and device-state checks include it. */
+  noteVault(vault: import("@obsidockd/protocol").VaultId): void {
+    if (this.#state.phase.kind !== "serving") return;
+    if (this.#state.phase.vaultIds.includes(vault)) return;
+    this.#state = {
+      ...this.#state,
+      phase: { ...this.#state.phase, vaultIds: [...this.#state.phase.vaultIds, vault] },
+    };
+  }
+
+  /** Runs `work` once no lane effect is in flight, or returns null if the server is stopping. */
+  async whenIdle<T>(work: () => T | Promise<T>): Promise<T | null> {
+    if (this.#closing || this.#halted) return null;
+    if (!this.#idle()) {
+      await new Promise<void>((resolve) => {
+        this.#idleWaiters.push(resolve);
+      });
+    }
+    if (this.#closing || this.#halted) return null;
+    return await work();
+  }
+
   /** Queues a sequenced request. False when it cannot be taken, and nothing was queued. */
   request(input: RequestInput, abandoned: () => boolean, dropped: () => void): boolean {
     if (this.#closing || this.#halted || this.#queue.length >= this.#limit) return false;

@@ -12,6 +12,10 @@ import { JOURNAL_AREA } from "./names.js";
 const ADMIN_FILE = "admin.sqlite";
 const ADMIN_VERSION = 4;
 const REPLACED = "replaced-by ";
+const VAULT_NAME = "vault-name ";
+const CREATED_VAULTS = "created-vaults";
+const RETIRED_DEFAULT_VAULT = "retired-default-vault";
+const PUBLIC_URL = "public-url";
 const CODES_SAVED = "recovery-codes-saved";
 
 /** Only the SHA-256 of a recovery code is kept. `used_at` is null until the code is used. */
@@ -738,6 +742,49 @@ export class AdminRecords {
 
   markReplaced(older: string, newer: string): void {
     this.setSetting(`${REPLACED}${older}`, newer);
+  }
+
+  publicUrl(): string | null {
+    return this.setting(PUBLIC_URL);
+  }
+
+  setPublicUrl(url: string | null): void {
+    this.setSetting(PUBLIC_URL, url);
+  }
+
+  vaultNames(): ReadonlyMap<string, string> {
+    return new Map(
+      this.#database.read
+        .all("SELECT name, value FROM settings WHERE name LIKE 'vault-name %'")
+        .map((row) => [(row.name as string).slice(VAULT_NAME.length), row.value as string]),
+    );
+  }
+
+  nameVault(vault: string, name: string): void {
+    this.setSetting(`${VAULT_NAME}${vault}`, name);
+  }
+
+  createdVaults(): readonly string[] {
+    const raw = this.setting(CREATED_VAULTS);
+    if (raw === null || raw === "") return [];
+    return raw
+      .split(",")
+      .map((part) => part.trim())
+      .filter((part) => part !== "");
+  }
+
+  addCreatedVault(vault: string): void {
+    const known = this.createdVaults();
+    if (known.includes(vault)) return;
+    this.setSetting(CREATED_VAULTS, [...known, vault].join(","));
+  }
+
+  retiredDefaultVault(): string | null {
+    return this.setting(RETIRED_DEFAULT_VAULT);
+  }
+
+  setRetiredDefaultVault(vault: string | null): void {
+    this.setSetting(RETIRED_DEFAULT_VAULT, vault);
   }
 
   // Dismissed alerts.

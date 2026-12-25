@@ -26,7 +26,13 @@ export type UserChoice =
   | { readonly item: "all-held"; readonly choice: HeldItemChoice }
   | { readonly item: "missing"; readonly file: FileId; readonly choice: MissingItemChoice }
   /** A `kept-copy` item: the untouched local copy of a file the server deleted (`KeptCopy`). */
-  | { readonly item: "kept-copy"; readonly path: VaultPath; readonly choice: "keep" | "send" };
+  | { readonly item: "kept-copy"; readonly path: VaultPath; readonly choice: "keep" | "send" }
+  /** Drops unsent local queue items and reconcile offers under a newly excluded folder. */
+  | {
+      readonly item: "excluded-folder";
+      readonly folder: VaultPath;
+      readonly choice: "drop-unsent";
+    };
 
 export type DeviceInput =
   | { readonly kind: "start" }

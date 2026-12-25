@@ -139,10 +139,12 @@ import {
   dropAskedChoices,
   giveHeldNotices,
   handleHeldConfirmation,
+  hasExcludedFolderChoices,
   heldNoticesDue,
   nextHeldRemoval,
   onHeldRemovalResult,
   runDeferredChoices,
+  runExcludedFolderChoices,
   sendConfirmHeld,
   staleHeldRemoval,
   startHeldRemoval,
@@ -261,17 +263,21 @@ function beginCapabilitiesRead(state: DeviceState): DeviceState {
 }
 
 function finishBoot(state: DeviceState, loaded: BootLoad): DeviceState {
+  const baseWork: VolatileWork =
+    state.work.deferredChoices === undefined
+      ? NO_WORK
+      : { ...NO_WORK, deferredChoices: state.work.deferredChoices };
   switch (loaded.kind) {
     case "lost":
-      return enterColdStart(startShadow(state), "lost-state");
+      return enterColdStart(startShadow({ ...state, work: baseWork }), "lost-state");
     case "no-state":
       return enterColdStart(
-        startShadow({ ...state, store: loaded.snapshot, work: NO_WORK }),
+        startShadow({ ...state, store: loaded.snapshot, work: baseWork }),
         "no-state",
       );
     case "resume-cold-start":
       return withIntentFiles(
-        enterColdStart({ ...state, store: loaded.snapshot, work: NO_WORK }, "resume"),
+        enterColdStart({ ...state, store: loaded.snapshot, work: baseWork }, "resume"),
         loaded.snapshot,
       );
     case "loaded": {
@@ -281,7 +287,7 @@ function finishBoot(state: DeviceState, loaded: BootLoad): DeviceState {
         store: snapshot,
         phase: { kind: "running", next: { kind: "idle" } },
         work: {
-          ...NO_WORK,
+          ...baseWork,
           // FR-057: a pull on start, after the retries FR-043 requires.
           pullDue: true,
           startOps: snapshot.queue
@@ -656,9 +662,11 @@ function idleWork(state: DeviceState, env: DeviceEnv): DeviceState {
   // Section 5.6: a reconcile runs its own steps. Vault events wait until it has finished.
   if (state.phase.kind === "cold-start") {
     if (rulesAheadDue(state)) return readRulesAhead(state);
+    if (hasExcludedFolderChoices(state)) return runExcludedFolderChoices(state);
     return capabilitiesWork(state) ?? coldStartWork(state, env);
   }
   if (!phaseCanWork(state.phase) || state.store === null) return state;
+  if (hasExcludedFolderChoices(state)) return runExcludedFolderChoices(state);
   const released = releaseKept(state);
   if (released !== state) return released;
   const included = releaseExclusions(state);
@@ -672,6 +680,14 @@ function idleWork(state: DeviceState, env: DeviceEnv): DeviceState {
   if (deferredChoicesDue(state)) return runDeferredChoices(state);
   if (heldNoticesDue(state)) return giveHeldNotices(state);
   if (bulkOfferDue(state)) return offerBulkChoice(state);
+  if (
+    !state.capabilities.reading &&
+    state.capabilities.stale &&
+    state.page === null &&
+    !(state.capabilities.receivedBefore ?? []).some((e) => state.events.includes(e))
+  ) {
+    return readRules(state);
+  }
   if (state.work.scanDue && (state.page === null || state.work.scanWaitsForPage !== true)) {
     return startScan(
       changeWork(state, { scanDue: false, includedFolders: undefined, catchUpScan: undefined }),
@@ -760,7 +776,7 @@ function onSelectiveSyncChanged(state: DeviceState): DeviceState {
 function rulesChanged(state: DeviceState): CapabilitiesState {
   const before = state.capabilities.stale
     ? (state.capabilities.receivedBefore ?? [])
-    : state.events;
+    : state.events.filter((event) => !("scanned" in event && event.scanned === true));
   const { ahead, ...held } = state.capabilities;
   const next = ahead === undefined ? {} : { ahead: { ...ahead, due: true } };
   return { ...held, ...next, stale: true, receivedBefore: before };
@@ -1062,6 +1078,14 @@ function onUserChoice(
   state: DeviceState,
   input: Extract<DeviceInput, { kind: "user-choice" }>,
 ): DeviceState {
+  if (
+    state.phase.kind === "booting" &&
+    typeof input.choice === "object" &&
+    input.choice !== null &&
+    input.choice.item === "excluded-folder"
+  ) {
+    return carryOutUserChoice(state, input.choice);
+  }
   const blocked = notActionable(state.phase);
   return blocked !== null ? ignored(state, blocked) : carryOutUserChoice(state, input.choice);
 }

@@ -251,6 +251,7 @@ export const DEVICE_ACTION_KINDS = [
   "choose-folders",
   "add-folder",
   "skip-folder",
+  "skip-folder-unsent",
   "remove-folder",
   "set-size-limit",
   "set-status-bar",
