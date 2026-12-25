@@ -1,9 +1,10 @@
-/** Answers (constitution X): What do I do? What went wrong? */
+/** First-start onboarding wizard: 8-step guided server setup inside a centered precision card. */
 import { type SetupProblem, setupModel } from "@obsidockd/ui-admin";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { useApp } from "../app-state.js";
 import { AuthenticatorSetup } from "../components/authenticator.js";
 import { Logo } from "../components/logo.js";
+import { Panel } from "../components/parts.js";
 import { PasskeyFirst } from "../components/passkeys.js";
 import { RecoveryCodes } from "../components/recovery-codes.js";
 import { Badge } from "../components/ui/badge.js";
@@ -18,11 +19,10 @@ import { AddDevice } from "./add-device.js";
 
 type Step = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
-/** The steps are a sequence, so they have numbers. The one that is now is said in words too. */
 function Steps({ step }: { readonly step: Step }): ReactNode {
   return (
-    <div className="pb-8">
-      <p className="text-sm text-muted-foreground">
+    <div className="pb-6">
+      <p className="text-xs font-semibold text-muted-foreground tabular-nums">
         Step {step + 1} of {FIRST.steps.length}: {FIRST.steps[step]}
       </p>
       <div aria-hidden="true" className="grid grid-cols-8 gap-1 pt-2">
@@ -41,7 +41,7 @@ function Title({ children }: { readonly children: ReactNode }): ReactNode {
   const ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => ref.current?.focus(), []);
   return (
-    <h1 ref={ref} tabIndex={-1} className="pb-2 text-xl font-bold tracking-tight outline-none">
+    <h1 ref={ref} tabIndex={-1} className="pb-1 text-xl font-semibold tracking-tight outline-none">
       {children}
     </h1>
   );
@@ -66,7 +66,6 @@ export function FirstStart(): ReactNode {
   const [settingUp, setSettingUp] = useState(false);
   if (first === null) return null;
   const afterPasskey: Step = client.offers("create-vault") ? 6 : 7;
-  // A server that has no passkeys to offer goes on without that step, and the same for the app.
   const afterApp = (): Step => (client.offers("passkeys") ? 5 : afterPasskey);
   const afterCodes = (): Step => (client.offers("authenticator") ? 4 : afterApp());
 
@@ -176,22 +175,22 @@ export function FirstStart(): ReactNode {
           aria-label={FIRST.https.title}
           value={path}
           onValueChange={setPath}
-          className="rows rounded-md border border-border bg-card"
+          className="rows overflow-hidden rounded-md border border-border bg-card"
         >
           {FIRST.https.paths.map((p) => (
             <RadioGroup.Item
               key={p.id}
               value={p.id}
-              className="group flex w-full items-center gap-3 px-4 py-3 text-start"
+              className="group flex w-full items-center gap-3 px-4 py-3 text-start hover:bg-hover"
             >
               <span className="flex size-icon flex-none items-center justify-center rounded-full border border-input group-data-[state=checked]:border-primary">
-                <RadioGroup.Indicator className="block size-[12px] rounded-full bg-primary" />
+                <RadioGroup.Indicator className="block size-[10px] rounded-full bg-primary" />
               </span>
               <span className="min-w-0">
                 <span className="flex flex-wrap items-baseline gap-x-2">
-                  <span className="font-medium">{p.name}</span>
+                  <span className="font-semibold">{p.name}</span>
                   {p.tag === null ? null : (
-                    <span className="text-sm text-muted-foreground">{p.tag}</span>
+                    <span className="text-xs font-medium text-muted-foreground">{p.tag}</span>
                   )}
                 </span>
                 <span className="measure block text-sm text-muted-foreground">{p.about}</span>
@@ -239,14 +238,11 @@ export function FirstStart(): ReactNode {
           if (one !== two) return setSecond(FIRST.password.different);
           const answer = await client.createAdmin(one);
           if (answer.kind === "done") {
-            // The password was given this moment, so the codes are made without another question.
             const made = await client.newRecoveryCodes(null);
             if (made.kind === "made") setCodes(made.codes);
-            // A server from before recovery codes has none to save.
             const none = made.kind === "refused" && made.reason === "no-such-route";
             return setStep(none ? afterPasskey : 3);
           }
-          // The code was right when it was typed, and is not any more: back to it, with the reason.
           const code = answer.kind === "refused" ? setupCodeProblem(answer.reason) : null;
           if (code !== null) {
             setCodeProblem(code);
@@ -365,7 +361,6 @@ export function FirstStart(): ReactNode {
           </Button>
           <Button onClick={() => void client.signIn("")}>Later</Button>
         </div>
-        {/* Said before the first check is made, with the way to turn it off. */}
         {snapshot.facts?.settings.update?.check === "on" ? (
           <p className="measure border-t border-border pt-4 text-sm text-muted-foreground">
             {UPDATES.firstStart}
@@ -382,15 +377,16 @@ export function FirstStart(): ReactNode {
     ),
   };
   return (
-    <main id="main" className="mx-auto max-w-[560px] px-4 py-8">
-      <p className="flex items-center gap-2 pb-8 text-md font-bold">
-        <Logo className="size-[32px]" joining />
-        ItSyncs
+    <main id="main" className="mx-auto grid max-w-[560px] gap-4 px-4 py-8">
+      <p className="flex items-center gap-2 text-md font-semibold tracking-tight">
+        <Logo className="size-[28px]" joining />
+        <span>ItSyncs</span>
       </p>
-      <Steps step={step} />
-      {/* Each step has fields of its own: nothing typed in one is ever left in another. */}
-      <div key={step}>{steps[step]()}</div>
-      <p className="pt-8 text-xs text-subtle">{vm.footer}</p>
+      <Panel className="p-4 sm:p-6">
+        <Steps step={step} />
+        <div key={step}>{steps[step]()}</div>
+      </Panel>
+      <p className="text-xs text-subtle">{vm.footer}</p>
     </main>
   );
 }

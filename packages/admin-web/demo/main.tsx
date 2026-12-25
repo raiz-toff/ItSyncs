@@ -40,12 +40,14 @@ Object.assign(window, { demoClient: client });
 function Bar(): ReactNode {
   const others = ALL_SCENES.filter((s) => !MAIN_SCENES.includes(s));
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted px-4 py-1 text-sm">
-      <label htmlFor="demo-scene">Demo with invented data. State:</label>
+    <div className="flex flex-wrap items-center gap-2 border-b border-border bg-sidebar px-4 py-1 text-sm text-muted-foreground">
+      <label htmlFor="demo-scene" className="font-medium">
+        Demo scene:
+      </label>
       <select
         id="demo-scene"
         defaultValue={chosen.name}
-        className="min-h-target min-w-0 rounded-sm border border-input bg-card px-2"
+        className="min-h-target min-w-0 rounded-sm border border-input bg-card px-2 text-foreground shadow-lift"
         onChange={(e) => {
           query.set("scene", e.target.value);
           location.search = query.toString();

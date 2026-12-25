@@ -1,13 +1,12 @@
 /**
- * Signing in: the password, and where the authenticator app is on, its 6-digit code on a second
- * screen or a recovery code in its place. Or a passkey alone. And the two ways back in without the
- * password: a recovery code, or a code that a command on the server printed.
- * Answers (constitution X): What do I do? What went wrong?
+ * Sign-in & account recovery: centered precision card layout for password, passkey, 2FA step,
+ * recovery code reset, and server CLI reset code flows.
  */
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useApp } from "../app-state.js";
 import { codeProblem, SixDigits } from "../components/authenticator.js";
 import { Logo } from "../components/logo.js";
+import { Panel } from "../components/parts.js";
 import { PasskeySignIn } from "../components/passkeys.js";
 import { Button } from "../components/ui/button.js";
 import { Field } from "../components/ui/field.js";
@@ -17,13 +16,11 @@ import { browserProblem } from "../lib/passkeys.js";
 import { longEnough } from "../lib/passwords.js";
 import { ACCOUNT, FIRST, FORGOT, SIGN_IN } from "../words.js";
 
-/** `authenticator` and `lost` are the second step of a sign-in whose password was right. */
 type Way = "password" | "authenticator" | "lost" | "recovery-code" | "server-code";
 type Place = "code" | "app" | "password" | "again";
 
 const BUSY = "The answer is on its way.";
 
-/** A new password by a code: the one form of both ways back in. */
 function NewPassword({
   way,
   onWay,
@@ -33,7 +30,6 @@ function NewPassword({
 }): ReactNode {
   const app = useApp();
   const [busy, setBusy] = useState(false);
-  /** The server said that the authenticator app is on, so its code is asked for too. */
   const [needApp, setNeedApp] = useState(false);
   const [digits, setDigits] = useState("");
   const [problem, setProblem] = useState<{ readonly at: Place; readonly words: string } | null>(
@@ -42,7 +38,6 @@ function NewPassword({
   const form = useRef<HTMLFormElement>(null);
   const of = (at: Place): string | null => (problem?.at === at ? problem.words : null);
   const server = way === "server-code";
-  // The command that fits how this server was started. An older server does not name one.
   const { reset } = app.snapshot;
   useEffect(() => {
     if (needApp) form.current?.querySelector<HTMLElement>("[name=authenticator]")?.focus();
@@ -157,7 +152,7 @@ function NewPassword({
       <Button type="submit" variant="primary" off={busy ? BUSY : null}>
         {FORGOT.act}
       </Button>
-      <div className="flex flex-wrap justify-between gap-2 border-t border-border pt-2">
+      <div className="flex flex-wrap justify-between gap-2 border-t border-border pt-3">
         <Button variant="quiet" onClick={() => onWay("password")}>
           {SIGN_IN.back}
         </Button>
@@ -169,11 +164,6 @@ function NewPassword({
   );
 }
 
-/**
- * The second step: the password was right, and the authenticator app is on. The password is kept
- * for this step alone and goes to the server again with the code, so the server never holds a
- * sign-in that is half done.
- */
 function SecondStep({
   way,
   password,
@@ -183,7 +173,6 @@ function SecondStep({
   readonly way: "authenticator" | "lost";
   readonly password: string;
   readonly onWay: (way: Way) => void;
-  /** Back to the password, with what is wrong with it. */
   readonly onPassword: (problem: string) => void;
 }): ReactNode {
   const { client } = useApp();
@@ -194,7 +183,6 @@ function SecondStep({
   const lost = way === "lost";
   const words = lost ? SIGN_IN.lost : SIGN_IN.code;
   useEffect(() => {
-    // Whoever comes here types next. The field says what it is for.
     form.current?.querySelector<HTMLElement>("input")?.focus();
   }, []);
 
@@ -267,7 +255,7 @@ function SecondStep({
       <Button type="submit" variant="primary" off={busy ? BUSY : null}>
         Sign in
       </Button>
-      <div className="flex flex-wrap justify-between gap-2 border-t border-border pt-2">
+      <div className="flex flex-wrap justify-between gap-2 border-t border-border pt-3">
         <Button variant="quiet" onClick={() => onWay("password")}>
           {SIGN_IN.back}
         </Button>
@@ -302,12 +290,10 @@ const TITLE: Readonly<Record<Way, string>> = {
 
 export function SignIn(): ReactNode {
   const { client, snapshot } = useApp();
-  // Where a passkey can work, the browser offers the ones it knows below the password field too.
   const passkeys = snapshot.passkeysHere === true && browserProblem() === null;
   const [way, setWay] = useState<Way>("password");
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  /** The password that was right, for the second step alone. Gone with any way but the second. */
   const [kept, setKept] = useState<string | null>(null);
   const offered = client.offers("sign-in");
   const title = useRef<HTMLHeadingElement>(null);
@@ -319,81 +305,83 @@ export function SignIn(): ReactNode {
   };
   useEffect(() => {
     if (first.current) first.current = false;
-    // The second step puts the keyboard into its field.
     else if (way !== "authenticator" && way !== "lost") title.current?.focus();
   }, [way]);
   return (
-    <main id="main" className="mx-auto grid max-w-[400px] gap-4 px-4 py-8">
-      <Logo className="size-[40px]" joining />
-      <h1 ref={title} tabIndex={-1} className="text-xl font-bold tracking-tight outline-none">
-        {TITLE[way]}
-      </h1>
-      {(way === "authenticator" || way === "lost") && kept !== null ? (
-        <SecondStep
-          key={way}
-          way={way}
-          password={kept}
-          onWay={go}
-          onPassword={(words) => {
-            go("password");
-            setProblem(words);
-          }}
-        />
-      ) : way === "recovery-code" || way === "server-code" ? (
-        // Each way has fields of its own: nothing typed in one is ever left in the other.
-        <NewPassword key={way} way={way} onWay={go} />
-      ) : (
-        <>
-          <p className="measure text-muted-foreground">
-            {offered ? "Nothing was changed while you were signed out." : SIGN_IN.notOffered}
-          </p>
-          {offered ? (
-            <form
-              className="grid gap-4"
-              noValidate
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (busy) return;
-                const password = String(new FormData(e.currentTarget).get("password") ?? "");
-                // Nothing typed is no guess: it is not sent, and uses up no try.
-                if (password === "") return setProblem(SIGN_IN.empty);
-                setBusy(true);
-                setProblem(null);
-                void client
-                  .signIn(password)
-                  .then((answer) => {
-                    if (answer.kind === "no-answer") setProblem(SIGN_IN.noAnswer);
-                    if (answer.kind !== "refused") return;
-                    if (answer.reason === "authenticator-needed") {
-                      setKept(password);
-                      return setWay("authenticator");
-                    }
-                    setProblem(SIGN_IN.refused[answer.reason] ?? SIGN_IN.noAnswer);
-                  })
-                  .finally(() => setBusy(false));
-              }}
-            >
-              <Field
-                label="Password"
-                name="password"
-                type="password"
-                autoComplete={passkeys ? "current-password webauthn" : "current-password"}
-                required
-                problem={problem}
-              />
-              <Button type="submit" variant="primary" off={busy ? BUSY : null}>
-                Sign in
-              </Button>
-              <PasskeySignIn />
-              <div>
-                <Button variant="quiet" onClick={() => go("recovery-code")}>
-                  {SIGN_IN.forgot}
+    <main id="main" className="mx-auto grid max-w-[440px] gap-4 px-4 py-8">
+      <p className="flex items-center gap-2 text-md font-semibold tracking-tight">
+        <Logo className="size-[28px]" joining />
+        <span>ItSyncs</span>
+      </p>
+      <Panel className="grid gap-4 p-4 sm:p-6">
+        <h1 ref={title} tabIndex={-1} className="text-xl font-semibold tracking-tight outline-none">
+          {TITLE[way]}
+        </h1>
+        {(way === "authenticator" || way === "lost") && kept !== null ? (
+          <SecondStep
+            key={way}
+            way={way}
+            password={kept}
+            onWay={go}
+            onPassword={(words) => {
+              go("password");
+              setProblem(words);
+            }}
+          />
+        ) : way === "recovery-code" || way === "server-code" ? (
+          <NewPassword key={way} way={way} onWay={go} />
+        ) : (
+          <>
+            <p className="measure text-muted-foreground">
+              {offered ? "Nothing was changed while you were signed out." : SIGN_IN.notOffered}
+            </p>
+            {offered ? (
+              <form
+                className="grid gap-4"
+                noValidate
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (busy) return;
+                  const password = String(new FormData(e.currentTarget).get("password") ?? "");
+                  if (password === "") return setProblem(SIGN_IN.empty);
+                  setBusy(true);
+                  setProblem(null);
+                  void client
+                    .signIn(password)
+                    .then((answer) => {
+                      if (answer.kind === "no-answer") setProblem(SIGN_IN.noAnswer);
+                      if (answer.kind !== "refused") return;
+                      if (answer.reason === "authenticator-needed") {
+                        setKept(password);
+                        return setWay("authenticator");
+                      }
+                      setProblem(SIGN_IN.refused[answer.reason] ?? SIGN_IN.noAnswer);
+                    })
+                    .finally(() => setBusy(false));
+                }}
+              >
+                <Field
+                  label="Password"
+                  name="password"
+                  type="password"
+                  autoComplete={passkeys ? "current-password webauthn" : "current-password"}
+                  required
+                  problem={problem}
+                />
+                <Button type="submit" variant="primary" off={busy ? BUSY : null}>
+                  Sign in
                 </Button>
-              </div>
-            </form>
-          ) : null}
-        </>
-      )}
+                <PasskeySignIn />
+                <div className="border-t border-border pt-2">
+                  <Button variant="quiet" className="-ms-3" onClick={() => go("recovery-code")}>
+                    {SIGN_IN.forgot}
+                  </Button>
+                </div>
+              </form>
+            ) : null}
+          </>
+        )}
+      </Panel>
     </main>
   );
 }

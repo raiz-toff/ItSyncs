@@ -1,13 +1,15 @@
-/** Answers (constitution X): Is my data safe? Is it synced? What do I do? */
+/** Overview: answers immediately — Is my data safe? Is it synced? What do I do? */
+import type { Tone } from "@obsidockd/ui";
 import { bannerModel, healthModel } from "@obsidockd/ui-admin";
 import { type ReactNode, useState } from "react";
 import { useApp, useFacts } from "../app-state.js";
 import { DeviceLine } from "../components/device-line.js";
-import { Row, Rows, Section, WordBadge } from "../components/parts.js";
+import { Panel, Row, Rows, Section, WordBadge } from "../components/parts.js";
 import { Badge, TONE_TEXT } from "../components/ui/badge.js";
 import { Button } from "../components/ui/button.js";
 import { Icon } from "../components/ui/icon.js";
 import { UpdateNotice } from "../components/update.js";
+import { cn } from "../lib/cn.js";
 import { decisionsOf } from "../lib/decide.js";
 import { DECIDE, DEVICE_STATE_NOT_TOLD, NEW_VAULT, type PageName } from "../words.js";
 import { Activity } from "./activity.js";
@@ -22,7 +24,6 @@ const GO: Readonly<Record<string, PageName>> = {
   "go-health": "health",
 };
 
-/** Beside the sentence it is about, one word is enough. */
 const SHORT: Readonly<Record<string, string>> = {
   "go-decisions": "Review",
   "go-vaults": "Show",
@@ -31,6 +32,15 @@ const SHORT: Readonly<Record<string, string>> = {
 
 const MARK = { good: "circle-check", busy: "refresh-cw", attention: "triangle-alert" } as const;
 
+const WELL: Readonly<Record<Tone, string>> = {
+  good: "border-good-border bg-good-soft",
+  attention: "border-attention-border bg-attention-soft",
+  stopped: "border-stopped-border bg-stopped-soft",
+  info: "border-info-border bg-info-soft",
+  busy: "border-border bg-muted",
+  quiet: "border-border bg-muted",
+};
+
 export function Overview(): ReactNode {
   const app = useApp();
   const facts = useFacts();
@@ -38,7 +48,6 @@ export function Overview(): ReactNode {
   const [vault, setVault] = useState(false);
   const vm = healthModel(facts.server);
   const paused = bannerModel(facts.server) !== null;
-  // The message at the top of the page says it already, with its button.
   const waiting = decisionsOf(facts.server);
   const needs = vm.needs
     .filter((n) => n.id !== "pause")
@@ -61,36 +70,45 @@ export function Overview(): ReactNode {
     <>
       <div className="grid gap-x-8 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0">
-          <div className="flex items-start gap-4">
-            <span className="flex h-[40px] w-[40px] items-center justify-center">
-              <Icon
-                name={MARK[vm.tone as keyof typeof MARK] ?? "info"}
-                size="large"
-                className={TONE_TEXT[vm.tone]}
-              />
-            </span>
-            <div className="min-w-0">
-              <h1 tabIndex={-1} className="text-2xl font-bold tracking-tight outline-none">
-                {vm.sentence}
-              </h1>
-              <p className="measure pt-1 text-muted-foreground">
-                {start && noVault ? NEW_VAULT.none : lead}
-              </p>
-              {start ? (
-                <div className="pt-4">
-                  <Button
-                    variant={noVault ? "plain" : "primary"}
-                    onClick={() => (noVault ? setVault(true) : setAdding(true))}
-                  >
-                    {noVault ? NEW_VAULT.how : "Add a device"}
-                  </Button>
-                </div>
-              ) : null}
+          <Panel className="p-4 sm:p-6">
+            <div className="flex items-start gap-4">
+              <span
+                className={cn(
+                  "flex size-[44px] flex-none items-center justify-center rounded-md border",
+                  WELL[vm.tone],
+                )}
+              >
+                <Icon
+                  name={MARK[vm.tone as keyof typeof MARK] ?? "info"}
+                  className={TONE_TEXT[vm.tone]}
+                />
+              </span>
+              <div className="min-w-0">
+                <h1
+                  tabIndex={-1}
+                  className="text-xl font-semibold tracking-tight outline-none sm:text-2xl"
+                >
+                  {vm.sentence}
+                </h1>
+                <p className="measure pt-1 text-muted-foreground">
+                  {start && noVault ? NEW_VAULT.none : lead}
+                </p>
+                {start ? (
+                  <div className="pt-4">
+                    <Button
+                      variant={noVault ? "plain" : "primary"}
+                      onClick={() => (noVault ? setVault(true) : setAdding(true))}
+                    >
+                      {noVault ? NEW_VAULT.how : "Add a device"}
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
             </div>
-          </div>
+          </Panel>
 
           {needs.length === 0 ? null : (
-            <div className="pt-8">
+            <Section title="Needs attention">
               <Rows label="Needs attention">
                 {needs.map((need, i) => (
                   <Row
@@ -111,7 +129,7 @@ export function Overview(): ReactNode {
                   />
                 ))}
               </Rows>
-            </div>
+            </Section>
           )}
 
           <UpdateNotice />

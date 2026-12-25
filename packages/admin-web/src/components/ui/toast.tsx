@@ -11,10 +11,8 @@ export interface ToastItem {
   readonly tone: Tone;
   readonly title: string;
   readonly text: string | null;
-  /** Null: it stays until it is closed. */
   readonly ms: number | null;
   readonly undo: (() => void) | null;
-  /** Runs when it goes and was not undone. */
   readonly gone: (() => void) | null;
   readonly open: boolean;
 }
@@ -28,7 +26,7 @@ const ICON = {
   info: "info",
 } as const;
 
-/** The time stops while the pointer or the focus is on it, so nobody is hurried while reading. */
+/** Auto-dismiss pauses on hover or focus so messages can always be read unhurried. */
 export function Toaster({
   items,
   onGone,
@@ -47,11 +45,11 @@ export function Toaster({
           duration={t.ms ?? Number.POSITIVE_INFINITY}
           type={t.tone === "attention" || t.tone === "stopped" ? "foreground" : "background"}
           onOpenChange={(open) => (open ? undefined : onGone(t.id))}
-          className="flex items-center gap-3 rounded-md border border-input bg-popover py-1 ps-4 pe-1 text-popover-foreground shadow-float data-[state=open]:animate-pop data-[state=closed]:animate-unpop"
+          className="flex items-center gap-3 rounded-lg border border-border bg-popover py-1 ps-4 pe-1 text-popover-foreground shadow-float data-[state=open]:animate-pop data-[state=closed]:animate-unpop"
         >
           <Icon name={ICON[t.tone]} className={TONE_TEXT[t.tone]} />
           <div className="measure min-w-0 flex-1 py-2">
-            <Toast.Title className="font-medium">{t.title}</Toast.Title>
+            <Toast.Title className="font-semibold">{t.title}</Toast.Title>
             {t.text === null ? null : (
               <Toast.Description className="text-sm text-muted-foreground">
                 {t.text}
@@ -60,7 +58,7 @@ export function Toaster({
           </div>
           {t.undo === null ? null : (
             <Toast.Action altText="Undo" asChild>
-              <Button variant="quiet" className="font-bold" onClick={() => onUndo(t.id)}>
+              <Button variant="quiet" className="font-semibold" onClick={() => onUndo(t.id)}>
                 Undo
               </Button>
             </Toast.Action>

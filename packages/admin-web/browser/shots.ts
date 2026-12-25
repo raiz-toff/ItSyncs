@@ -11,14 +11,6 @@ import { OPENED, type Place } from "./places.js";
 const folder = process.argv[2];
 if (folder === undefined) throw new Error("name the folder for the pictures");
 
-const SETS = [
-  "petrol-ice",
-  "obsidian-glass",
-  "slate-indigo",
-  "neutral-grey",
-  "warm-paper",
-  "fog-lamp",
-];
 const WIDTHS = [375, 768, 1280, 1600];
 const HEIGHT: Readonly<Record<number, number>> = { 375: 812, 768: 1024, 1280: 900, 1600: 1000 };
 
@@ -80,35 +72,29 @@ const MORE: readonly Place[] = [
 const demo = await startDemo();
 mkdirSync(folder, { recursive: true });
 
-async function take(
-  place: Place,
-  width: number,
-  dark: boolean,
-  set: string,
-  more = "",
-): Promise<void> {
+async function take(place: Place, width: number, dark: boolean, more = ""): Promise<void> {
   const look = { width, height: HEIGHT[width] ?? 900, dark, touch: width < 1000 };
   const { page } = await demo.browser.page();
   await page.look(look);
   await page.open(demo.url("fine", "overview"));
   await page.run(
-    `localStorage.setItem("itsyncs-appearance", JSON.stringify({ set: "${set}", motion: "reduce" }))`,
+    `localStorage.setItem("itsyncs-appearance", JSON.stringify({ mode: "${dark ? "dark" : "light"}", motion: "reduce" }))`,
   );
   await goTo(page, demo, place, look, more);
   await new Promise((r) => setTimeout(r, 120));
-  const name = `${place.name.replace(/[^\w]+/g, "-")}_${set}_${dark ? "dark" : "light"}_${width}${more === "" ? "" : "_rtl"}.png`;
+  const name = `${place.name.replace(/[^\w]+/g, "-")}_${dark ? "dark" : "light"}_${width}${more === "" ? "" : "_rtl"}.png`;
   writeFileSync(path.join(folder as string, name), await page.shot());
   await page.send("Page.close").catch(() => undefined);
 }
 
 for (const dark of [false, true]) {
   for (const width of WIDTHS) {
-    for (const set of SETS) for (const place of SAMPLE) await take(place, width, dark, set);
-    if (width !== 1600) for (const place of MORE) await take(place, width, dark, "fog-lamp");
+    for (const place of SAMPLE) await take(place, width, dark);
+    if (width !== 1600) for (const place of MORE) await take(place, width, dark);
   }
 }
 for (const width of [375, 1280]) {
-  await take(SAMPLE[0] as Place, width, false, "fog-lamp", "&dir=rtl");
-  await take(SAMPLE[1] as Place, width, false, "fog-lamp", "&dir=rtl");
+  await take(SAMPLE[0] as Place, width, false, "&dir=rtl");
+  await take(SAMPLE[1] as Place, width, false, "&dir=rtl");
 }
 await demo.stop();

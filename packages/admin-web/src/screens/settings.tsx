@@ -1,9 +1,10 @@
-/** Answers (constitution X): What do I do? Can I undo this? Nothing here changes a file. */
+/** Settings: colour themes, appearance controls, keyboard shortcuts, sign-in security, and server specs. */
 import { count, plural } from "@obsidockd/ui";
 import { type ReactNode, useSyncExternalStore } from "react";
 import { useApp, useFacts } from "../app-state.js";
 import {
   DEFAULT_APPEARANCE,
+  DEFAULT_SET,
   DENSITIES,
   type Density,
   getAppearance,
@@ -51,7 +52,7 @@ function Line({
   readonly children: ReactNode;
 }): ReactNode {
   return (
-    <div className="grid gap-2 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,320px)] sm:items-center sm:gap-4">
+    <div className="grid gap-2 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,300px)] sm:items-center sm:gap-4">
       <div>
         <p className="font-medium">{label}</p>
         {help === null ? null : <p className="measure text-sm text-muted-foreground">{help}</p>}
@@ -91,7 +92,7 @@ function Appearance(): ReactNode {
     >
       <Panel>
         <div className="p-4">
-          <p className="font-medium">{APPEARANCE.set}</p>
+          <p className="font-semibold">{APPEARANCE.set}</p>
           <p className="measure pb-3 text-sm text-muted-foreground">{APPEARANCE.keep}</p>
           <SetPicker value={now} mode={mode} onValue={(set) => setAppearance({ set })} />
         </div>
@@ -132,16 +133,16 @@ function Appearance(): ReactNode {
               onValue={(motion) => setAppearance({ motion })}
             />
           </Line>
-          <Line
-            label={APPEARANCE.serverDefault}
-            help={
-              serverSet === now || (serverSet === null && now === "fog-lamp")
-                ? "These colours are the default of this server."
-                : "For the owner of the server. A person who chose colours keeps them."
-            }
-          >
-            <div className="sm:justify-self-end">
-              {app.client.offers("set-default-set") ? (
+          {app.client.offers("set-default-set") ? (
+            <Line
+              label={APPEARANCE.serverDefault}
+              help={
+                serverSet === now || (serverSet === null && now === DEFAULT_SET)
+                  ? "These colours are the default of this server."
+                  : "For the owner of the server. A person who chose colours keeps them."
+              }
+            >
+              <div className="sm:justify-self-end">
                 <Button
                   onClick={() =>
                     void app.send([{ kind: "set-default-set", set: now }], DONE.defaultSet)
@@ -149,9 +150,9 @@ function Appearance(): ReactNode {
                 >
                   Make these the default
                 </Button>
-              ) : null}
-            </div>
-          </Line>
+              </div>
+            </Line>
+          ) : null}
         </div>
       </Panel>
     </Section>
@@ -169,7 +170,7 @@ export function Settings(): ReactNode {
         <div className="min-w-0">
           <Appearance />
         </div>
-        <div className="min-w-0 max-lg:pt-8">
+        <div className="min-w-0 max-lg:pt-6">
           <Section title="Keyboard">
             <Panel>
               <SwitchRow
@@ -225,7 +226,9 @@ export function Settings(): ReactNode {
                   The licences of its parts
                 </a>
               </p>
-              <p className="text-muted-foreground">ItSyncs is not affiliated with Obsidian.</p>
+              <p className="text-sm text-muted-foreground">
+                ItSyncs is not affiliated with Obsidian.
+              </p>
             </Panel>
           </Section>
         </div>

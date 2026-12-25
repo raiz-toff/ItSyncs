@@ -47,7 +47,7 @@ import { LOADING, NOT_HERE } from "../words.js";
 const nextOf = (page: DeletedPage): string | null => page.next;
 
 const SELECT =
-  "min-h-target min-w-0 rounded-sm border border-input bg-card px-2 text-base text-foreground";
+  "min-h-target min-w-0 rounded-sm border border-input bg-card px-3 text-base text-foreground shadow-lift";
 
 function Choice<T extends string>({
   label,
@@ -169,7 +169,7 @@ function Line({
       tabIndex={-1}
       onKeyDown={onKey}
       onClickCapture={(e) => onShift(e.shiftKey)}
-      className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1 pe-4 hover:bg-accent focus-visible:bg-accent"
+      className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1 pe-4 hover:bg-hover focus-visible:bg-hover"
     >
       {row.restorable ? (
         // The words of the box are for a screen reader. Its label is wide enough for a finger.

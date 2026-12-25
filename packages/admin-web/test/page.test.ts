@@ -60,7 +60,7 @@ test("a class names a token: no colour, no other space, no shadow of Tailwind's 
   for (const c of candidates()) {
     assert.doesNotMatch(
       c,
-      /^(?:\w+:)*(?:p[xytrbse]?|m[xytrbse]?|gap(?:-[xy])?)-(?:5|6|7|9|10|12)$/,
+      /^(?:\w+:)*(?:p[xytrbse]?|m[xytrbse]?|gap(?:-[xy])?)-(?:5|7|9|10|12)$/,
       c,
     );
     assert.doesNotMatch(c, /^(?:\w+:)*(?:p|m|gap)[xytrbse]?-\[/, c);

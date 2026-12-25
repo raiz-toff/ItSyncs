@@ -385,7 +385,7 @@ function ManySheet({
                 <button
                   type="button"
                   onClick={() => onPick(f)}
-                  className="flex min-h-target w-full items-center px-4 text-start hover:bg-accent"
+                  className="flex min-h-target w-full items-center px-4 text-start hover:bg-hover"
                 >
                   <Path path={f.path} />
                 </button>
@@ -448,7 +448,7 @@ export function Decisions(): ReactNode {
               <ul
                 aria-label="Deletes to review"
                 data-panel=""
-                className="rows rounded-md border border-border bg-card"
+                className="rows overflow-hidden rounded-lg border border-border bg-card shadow-lift"
               >
                 {waiting.map((g, i) => (
                   <Group

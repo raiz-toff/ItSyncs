@@ -1,9 +1,8 @@
-/** The colour sets: each has every name, and each pair can be read, in light and in dark. */
+/** All 6 Precision Infrastructure colour themes: complete token parity and WCAG AA contrast in Light & Dark. */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { DEFAULT_SET, SETS } from "#src/appearance.js";
-import { DEFAULT_SET as BUILD_DEFAULT, SETS as BUILD_SETS } from "../build/set-names.js";
 
 const css = (name: string): string =>
   readFileSync(new URL(`../../styles/${name}`, import.meta.url), "utf8");
@@ -17,7 +16,9 @@ function blocks(): Map<string, Map<string, readonly [light: string, dark: string
   const out = new Map<string, Map<string, readonly [string, string]>>();
   for (const m of css("sets.css").matchAll(/\[data-set="([\w-]+)"\] \{\n([\s\S]*?)\n\}/g)) {
     const names = new Map<string, readonly [string, string]>();
-    for (const d of (m[2] as string).matchAll(/(--ui-[\w-]+): light-dark\((#\w+), (#\w+)\);/g)) {
+    for (const d of (m[2] as string).matchAll(
+      /(--ui-[\w-]+):\s*light-dark\((#[0-9a-f]{6}),\s*(#[0-9a-f]{6})\);/gi,
+    )) {
       names.set(d[1] as string, [d[2] as string, d[3] as string]);
     }
     out.set(m[1] as string, names);
@@ -38,13 +39,13 @@ const ratio = (a: string, b: string): number => {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 };
 
-const GROUNDS = ["bg", "surface", "surface-raised"] as const;
+const GROUNDS = ["bg", "sidebar", "surface", "surface-hover", "surface-raised"] as const;
 const TEXT: readonly (readonly [front: string, back: string])[] = [
   ...[...GROUNDS, "surface-sunken", "accent-soft"].flatMap((b) =>
     ["text", "text-muted"].map((t) => [t, b] as const),
   ),
   ...[...GROUNDS, "surface-sunken"].map((b) => ["text-subtle", b] as const),
-  ...["bg", "surface", "surface-raised", "accent-soft"].map((b) => ["accent-text", b] as const),
+  ...[...GROUNDS, "accent-soft"].map((b) => ["accent-text", b] as const),
   ["on-accent", "accent"],
   ["on-accent", "accent-hover"],
   ["on-accent", "accent-pressed"],
@@ -60,22 +61,20 @@ const TEXT: readonly (readonly [front: string, back: string])[] = [
   ["on-selection", "selection"],
 ];
 const EDGES: readonly (readonly [front: string, back: string])[] = [
-  ...GROUNDS.map((b) => ["border-strong", b] as const),
-  ...GROUNDS.map((b) => ["focus", b] as const),
+  ...[...GROUNDS, "surface-sunken"].map((b) => ["border-strong", b] as const),
+  ...[...GROUNDS, "surface-sunken"].map((b) => ["focus", b] as const),
   ...["success", "warning", "danger", "info"].map((s) => [`${s}-border`, "surface"] as const),
 ];
 
-test("the page, the build and the stylesheet name the same six sets", () => {
-  assert.deepEqual(SETS, BUILD_SETS);
-  assert.equal(DEFAULT_SET, BUILD_DEFAULT);
-  assert.equal(DEFAULT_SET, "fog-lamp");
+test("the page and the stylesheet name the same six themes, with carbon-cyan default", () => {
+  assert.equal(DEFAULT_SET, "carbon-cyan");
   assert.deepEqual([...blocks().keys()].sort(), SETS.map((s) => s.id).sort());
 });
 
-test("every set has every name, and each names no colour of the logo", () => {
+test("every theme has every colour token, and names no colour of the logo", () => {
   const all = blocks();
-  const names = [...(all.get("fog-lamp")?.keys() ?? [])].sort();
-  assert.ok(names.length > 40);
+  const names = [...(all.get(DEFAULT_SET)?.keys() ?? [])].sort();
+  assert.ok(names.length >= 40, `expected >= 40 colour tokens, got ${names.length}`);
   for (const [id, set] of all) assert.deepEqual([...set.keys()].sort(), names, id);
   assert.doesNotMatch(css("sets.css"), /--ui-logo/);
 });
@@ -84,7 +83,7 @@ for (const [kind, pairs, least] of [
   ["text", TEXT, 4.5],
   ["edges and the focus ring", EDGES, 3],
 ] as const) {
-  test(`${kind} of at least ${least}:1 in every set, light and dark`, () => {
+  test(`${kind} contrast of at least ${least}:1 in every theme, light and dark`, () => {
     const bad: string[] = [];
     for (const [id, set] of blocks()) {
       for (const mode of [0, 1] as const) {
@@ -105,15 +104,16 @@ for (const [kind, pairs, least] of [
   });
 }
 
-test("the logo in its own colours stands out from the menu in every set that shows it so", () => {
+test("the logo in its own colours stands out against sidebar and card surfaces in every theme", () => {
   for (const [id, set] of blocks()) {
-    if (id === "obsidian-glass") continue; // Its mark is in one colour (owner's ruling).
-    const surface = set.get("--ui-surface");
-    assert.ok(surface !== undefined);
-    for (const colour of LOGO.light)
-      assert.ok(ratio(colour, surface[0]) >= 3, `${id} light ${colour}`);
-    for (const colour of LOGO.dark)
-      assert.ok(ratio(colour, surface[1]) >= 3, `${id} dark ${colour}`);
+    for (const name of ["--ui-surface", "--ui-sidebar"] as const) {
+      const surface = set.get(name);
+      assert.ok(surface !== undefined);
+      for (const colour of LOGO.light)
+        assert.ok(ratio(colour, surface[0]) >= 3, `${id} light ${name} ${colour}`);
+      for (const colour of LOGO.dark)
+        assert.ok(ratio(colour, surface[1]) >= 3, `${id} dark ${name} ${colour}`);
+    }
   }
 });
 

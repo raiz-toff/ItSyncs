@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { cn } from "../../lib/cn.js";
 import { Icon } from "./icon.js";
 
-/** The shape, the word and the colour each say the state. The word is never left out. */
+/** Every status pairs an icon, a semantic tone, and explicit words — never colour alone. */
 const TONE: Readonly<Record<Tone, string>> = {
   good: "border-good-border bg-good-soft text-good",
   busy: "border-border bg-muted text-muted-foreground",
@@ -28,11 +28,11 @@ export function Badge({ tone, icon, word }: BadgeVm): ReactNode {
       data-slot="badge"
       data-tone={tone}
       className={cn(
-        "inline-flex max-w-full items-center gap-1 rounded-sm border px-2 text-sm font-medium",
+        "inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-1 text-xs font-semibold",
         TONE[tone],
       )}
     >
-      <Icon name={icon} size="small" />
+      <Icon name={icon} size="tiny" />
       <span className="sr-only">Status: </span>
       <span className="min-w-0">{word}</span>
     </span>

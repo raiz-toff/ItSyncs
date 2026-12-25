@@ -3,7 +3,7 @@ import { type ReactNode, useId } from "react";
 import { cn } from "../../lib/cn.js";
 import { Icon } from "./icon.js";
 
-/** A box and its words. The whole line can be pressed. */
+/** A checkbox and its label; the full row height is pressable. */
 export function CheckRow({
   checked,
   onChecked,
@@ -22,7 +22,7 @@ export function CheckRow({
         id={id}
         checked={checked}
         onCheckedChange={(c) => onChecked(c === true)}
-        className="flex size-icon flex-none items-center justify-center rounded-sm border border-input bg-card text-primary-foreground data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary"
+        className="flex size-icon flex-none items-center justify-center rounded-xs border border-input bg-card text-primary-foreground shadow-lift data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary"
       >
         <Box.Indicator>
           {checked === "indeterminate" ? (
@@ -69,15 +69,15 @@ export function SwitchRow({
         data-row-action=""
         className="group flex min-h-target w-[52px] flex-none items-center justify-center"
       >
-        <span className="flex h-[32px] w-[52px] items-center rounded-full border border-input bg-muted p-1 group-data-[state=checked]:border-primary group-data-[state=checked]:bg-primary">
-          <Sw.Thumb className="block size-[22px] rounded-full bg-input transition-transform duration-150 ease-ui data-[state=checked]:translate-x-[20px] data-[state=checked]:bg-primary-foreground rtl:data-[state=checked]:-translate-x-[20px]" />
+        <span className="flex h-[28px] w-[48px] items-center rounded-full border border-input bg-muted p-1 group-data-[state=checked]:border-primary group-data-[state=checked]:bg-primary">
+          <Sw.Thumb className="block size-[18px] rounded-full bg-input transition-transform duration-150 ease-ui data-[state=checked]:translate-x-[20px] data-[state=checked]:bg-primary-foreground rtl:data-[state=checked]:-translate-x-[20px]" />
         </span>
       </Sw.Root>
     </div>
   );
 }
 
-/** A few choices of which one holds, in one line. Arrow keys move between them. */
+/** Segmented single-select control with recessed track and elevated active pill. */
 export function Segments<T extends string>({
   label,
   value,
@@ -100,7 +100,7 @@ export function Segments<T extends string>({
         <RadioGroup.Item
           key={o.value}
           value={o.value}
-          className="flex min-h-target min-w-target items-center justify-center rounded-sm border border-transparent px-1 text-muted-foreground data-[state=checked]:border-input data-[state=checked]:bg-popover data-[state=checked]:font-bold data-[state=checked]:text-foreground"
+          className="flex min-h-target min-w-target items-center justify-center rounded-sm border border-transparent px-2 text-sm font-medium text-muted-foreground hover:text-foreground data-[state=checked]:border-border data-[state=checked]:bg-card data-[state=checked]:font-semibold data-[state=checked]:text-foreground data-[state=checked]:shadow-lift"
         >
           {o.label}
         </RadioGroup.Item>
@@ -120,7 +120,7 @@ export function Slider({
   readonly value: number;
   readonly values: readonly number[];
   readonly text: string;
-  readonly onValue: (value: number) => void;
+  onValue: (value: number) => void;
 }): ReactNode {
   return (
     <Slide.Root
@@ -137,7 +137,7 @@ export function Slider({
       <Slide.Thumb
         aria-label={label}
         aria-valuetext={text}
-        className="relative block size-[24px] rounded-full border border-input bg-popover shadow-lift after:absolute after:-inset-[10px] after:rounded-full after:content-['']"
+        className="relative block size-[20px] rounded-full border border-input bg-card shadow-lift after:absolute after:-inset-[12px] after:rounded-full after:content-['']"
       />
     </Slide.Root>
   );

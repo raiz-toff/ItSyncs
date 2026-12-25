@@ -1,6 +1,6 @@
 /**
- * Where each device stands, as a line that ends at the newest change. It is counted in changes, never
- * in time. The picture is extra: its summary is read instead, and the Devices page says the same.
+ * Sync convergence topology: shows where every device stands relative to the newest change,
+ * measured strictly in changes rather than wall-clock time.
  */
 import { count } from "@obsidockd/ui";
 import { type MooringVm, mooringModel } from "@obsidockd/ui-admin";
@@ -14,7 +14,6 @@ import { Icon } from "./ui/icon.js";
 
 type Step = MooringVm["steps"][number];
 
-/** Short enough for six places side by side. The words above the line say what is counted. */
 const SHORT: Readonly<Record<Step["id"], string>> = {
   away: "Away",
   thousands: "1,000+",
@@ -34,14 +33,13 @@ function Mark({ boat }: { readonly boat: Step["boats"][number] }): ReactNode {
   return (
     <span className="flex max-w-full min-w-0 items-center gap-1 text-sm">
       <Icon name={icon} size="small" className={TONE_TEXT[boat.tone]} />
-      <span className="min-w-0 truncate" title={boat.name}>
+      <span className="min-w-0 truncate font-medium" title={boat.name}>
         {boat.name}
       </span>
     </span>
   );
 }
 
-/** Down the page on a phone, and along it on a wide screen. It ends at the newest change. */
 function Place({
   step,
   first,
@@ -57,13 +55,13 @@ function Place({
     <div
       className={cn(
         "relative grid min-w-0 grid-cols-[16px_minmax(0,1fr)] gap-x-3 pb-4 first:pb-0",
-        "@[720px]:flex @[720px]:flex-col @[720px]:justify-end @[720px]:pb-0",
-        last ? "@[720px]:items-end @[720px]:text-end" : "",
-        empty ? "@max-[720px]:hidden" : "",
+        "@[560px]:flex @[560px]:flex-col @[560px]:justify-end @[560px]:pb-0",
+        last ? "@[560px]:items-end @[560px]:text-end" : "",
+        empty ? "@max-[560px]:hidden" : "",
       )}
       data-step={step.id}
     >
-      <div className="col-start-2 row-start-2 grid max-w-full min-w-0 grid-cols-[minmax(0,1fr)] content-end gap-1 @[720px]:min-h-[88px] @[720px]:pb-3">
+      <div className="col-start-2 row-start-2 grid max-w-full min-w-0 grid-cols-[minmax(0,1fr)] content-end gap-1 @[560px]:min-h-[88px] @[560px]:pb-3">
         {step.boats.map((boat) => (
           <Mark key={boat.id} boat={boat} />
         ))}
@@ -73,36 +71,36 @@ function Place({
       </div>
       <span
         className={cn(
-          "absolute start-[7px] top-[4px] bottom-0 border-s-2 @[720px]:hidden",
+          "absolute start-[7px] top-[4px] bottom-0 border-s-2 @[560px]:hidden",
           line,
-          first ? "@max-[720px]:hidden" : "",
+          first ? "@max-[560px]:hidden" : "",
         )}
       />
-      <span className="col-start-1 row-start-1 flex h-[24px] items-center @[720px]:relative @[720px]:h-[16px] @[720px]:w-full">
+      <span className="col-start-1 row-start-1 flex h-[24px] items-center @[560px]:relative @[560px]:h-[16px] @[560px]:w-full">
         <span
           className={cn(
-            "absolute inset-x-0 hidden border-t-2 @[720px]:block",
-            last ? "@[720px]:hidden" : "",
+            "absolute inset-x-0 hidden border-t-2 @[560px]:block",
+            last ? "@[560px]:hidden" : "",
             line,
           )}
         />
         <span
           className={cn(
             "relative block rounded-full border-2",
-            last ? "size-[16px] border-primary bg-primary @[720px]:ms-auto" : "bg-card",
+            last ? "size-[16px] border-primary bg-primary @[560px]:ms-auto" : "bg-card",
             last ? "" : empty ? "size-[8px] border-input" : "size-[16px] border-primary",
           )}
         />
         {last ? (
           <span
-            className={cn("absolute start-0 end-[16px] hidden border-t-2 @[720px]:block", line)}
+            className={cn("absolute start-0 end-[16px] hidden border-t-2 @[560px]:block", line)}
           />
         ) : null}
       </span>
       <span
         className={cn(
-          "col-start-2 row-start-1 text-sm tabular-nums @[720px]:pt-2",
-          empty ? "text-subtle" : "font-medium text-foreground",
+          "col-start-2 row-start-1 text-xs tabular-nums @[560px]:pt-2",
+          empty ? "text-subtle" : "font-semibold text-foreground",
         )}
       >
         {SHORT[step.id]}
@@ -119,7 +117,7 @@ export function DeviceLine(): ReactNode {
   return (
     <section aria-labelledby="line-title" className="section">
       <div className="flex min-h-target flex-wrap items-center justify-between gap-x-4 pb-1">
-        <h2 id="line-title" className="text-md font-bold">
+        <h2 id="line-title" className="text-md font-semibold tracking-tight">
           {vm.title}
         </h2>
         <Button variant="quiet" className="-me-3" onClick={() => app.go("devices")}>
@@ -128,12 +126,12 @@ export function DeviceLine(): ReactNode {
       </div>
       <Panel className="@container p-4">
         <p className="sr-only">{vm.summary}</p>
-        <p aria-hidden="true" className="pb-4 text-sm text-muted-foreground">
+        <p aria-hidden="true" className="pb-4 text-xs font-semibold text-subtle">
           Changes behind the newest one
         </p>
         <div
           aria-hidden="true"
-          className="flex flex-col-reverse @[720px]:grid @[720px]:grid-cols-6"
+          className="flex flex-col-reverse @[560px]:grid @[560px]:grid-cols-6"
         >
           {vm.steps.map((step, i) => (
             <Place key={step.id} step={step} first={i === 0} last={i === vm.steps.length - 1} />

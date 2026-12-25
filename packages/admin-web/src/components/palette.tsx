@@ -1,4 +1,4 @@
-/** Find: pages, devices, vaults, and what can be started. Nothing in it removes or decides anything. */
+/** Command palette (Ctrl+K / Cmd+K): navigate pages, devices, vaults, and appearance modes. */
 import { count } from "@obsidockd/ui";
 import { deviceName, KIND_ICON } from "@obsidockd/ui-admin";
 import { Command } from "cmdk";
@@ -12,11 +12,10 @@ import { Icon } from "./ui/icon.js";
 import { useGiveBack } from "./ui/overlay.js";
 
 const ITEM =
-  "flex min-h-target cursor-pointer items-center gap-3 rounded-sm px-3 data-[selected=true]:bg-accent";
+  "flex min-h-target cursor-pointer items-center gap-3 rounded-sm px-3 text-base data-[selected=true]:bg-hover";
 const GROUP =
-  "p-1 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-sm [&_[cmdk-group-heading]]:text-muted-foreground";
+  "p-2 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:text-subtle";
 
-/** More than this many of one kind would only be scrolled past: typing finds the others. */
 const MOST = 50;
 
 export function Palette({ onShortcuts }: { readonly onShortcuts: () => void }): ReactNode {
@@ -34,9 +33,9 @@ export function Palette({ onShortcuts }: { readonly onShortcuts: () => void }): 
     what();
   };
   const modes: readonly (readonly [Mode, string])[] = [
-    ["light", "Light colours"],
-    ["dark", "Dark colours"],
-    ["system", "Light or dark as the system"],
+    ["light", "Theme: Light mode"],
+    ["dark", "Theme: Dark mode"],
+    ["system", "Theme: Match system"],
   ];
   return (
     <Dialog.Root
@@ -53,7 +52,7 @@ export function Palette({ onShortcuts }: { readonly onShortcuts: () => void }): 
           data-level="palette"
           onOpenAutoFocus={back.keep}
           onCloseAutoFocus={back.give}
-          className="fixed inset-x-0 top-0 z-50 mx-auto w-full overflow-hidden bg-popover text-popover-foreground shadow-float outline-none data-[state=open]:animate-pop data-[state=closed]:animate-unpop sm:top-[12dvh] sm:w-[560px] sm:rounded-md"
+          className="fixed inset-x-0 top-0 z-50 mx-auto w-full overflow-hidden border-b border-border bg-popover text-popover-foreground shadow-float outline-none data-[state=open]:animate-pop data-[state=closed]:animate-unpop sm:top-[12dvh] sm:w-[560px] sm:rounded-lg sm:border"
         >
           <Dialog.Title className="sr-only">Find</Dialog.Title>
           <Command label="Find" loop>
@@ -62,9 +61,12 @@ export function Palette({ onShortcuts }: { readonly onShortcuts: () => void }): 
               <Command.Input
                 value={find}
                 onValueChange={setFind}
-                placeholder="Find a page, a device or an action"
-                className="min-h-[52px] min-w-0 flex-1 bg-transparent text-md outline-none placeholder:text-subtle"
+                placeholder="Find a page, device, vault, or action…"
+                className="min-h-[52px] min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-subtle"
               />
+              <kbd className="hidden rounded-xs border border-border bg-muted px-2 py-1 font-mono text-xs text-muted-foreground sm:inline-block">
+                Esc
+              </kbd>
             </div>
             <Command.List className="max-h-[56dvh] overflow-y-auto" data-scroll="">
               <Command.Empty className="px-4 py-8 text-muted-foreground">
@@ -78,8 +80,8 @@ export function Palette({ onShortcuts }: { readonly onShortcuts: () => void }): 
                     onSelect={run(() => app.go(page))}
                     className={ITEM}
                   >
-                    <Icon name={PAGE_ICON[page]} className="text-muted-foreground" />
-                    {PAGES[page]}
+                    <Icon name={PAGE_ICON[page]} size="small" className="text-muted-foreground" />
+                    <span className="flex-1">{PAGES[page]}</span>
                   </Command.Item>
                 ))}
               </Command.Group>
@@ -94,6 +96,7 @@ export function Palette({ onShortcuts }: { readonly onShortcuts: () => void }): 
                     >
                       <Icon
                         name={d.kind === null ? "monitor" : KIND_ICON[d.kind]}
+                        size="small"
                         className="text-muted-foreground"
                       />
                       <span className="min-w-0 truncate">{deviceName(d)}</span>
@@ -115,13 +118,13 @@ export function Palette({ onShortcuts }: { readonly onShortcuts: () => void }): 
                       onSelect={run(() => app.go("vaults", v.id))}
                       className={ITEM}
                     >
-                      <Icon name="folder" className="text-muted-foreground" />
+                      <Icon name="folder" size="small" className="text-muted-foreground" />
                       <span className="min-w-0 truncate">{v.name}</span>
                     </Command.Item>
                   ))}
                 </Command.Group>
               )}
-              <Command.Group heading="Look" className={GROUP}>
+              <Command.Group heading="Interface" className={GROUP}>
                 {modes.map(([mode, label]) => (
                   <Command.Item
                     key={mode}
@@ -129,18 +132,18 @@ export function Palette({ onShortcuts }: { readonly onShortcuts: () => void }): 
                     onSelect={run(() => setAppearance({ mode }))}
                     className={ITEM}
                   >
-                    <Icon name="settings" className="text-muted-foreground" />
+                    <Icon name="settings" size="small" className="text-muted-foreground" />
                     {label}
                   </Command.Item>
                 ))}
                 {SETS.map((set) => (
                   <Command.Item
                     key={set.id}
-                    value={`colours ${set.name}`}
+                    value={`theme colours ${set.name}`}
                     onSelect={run(() => setAppearance({ set: set.id }))}
                     className={ITEM}
                   >
-                    <Icon name="settings" className="text-muted-foreground" />
+                    <Icon name="settings" size="small" className="text-muted-foreground" />
                     Colours: {set.name}
                   </Command.Item>
                 ))}
@@ -149,7 +152,7 @@ export function Palette({ onShortcuts }: { readonly onShortcuts: () => void }): 
                   onSelect={run(onShortcuts)}
                   className={ITEM}
                 >
-                  <Icon name="keyboard" className="text-muted-foreground" />
+                  <Icon name="keyboard" size="small" className="text-muted-foreground" />
                   Keyboard shortcuts
                 </Command.Item>
               </Command.Group>

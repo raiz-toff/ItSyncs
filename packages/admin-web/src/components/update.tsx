@@ -223,10 +223,10 @@ export function UpdateNotice(): ReactNode {
     });
   };
   return (
-    <section aria-label={UPDATES.title} className="pt-8" data-update-notice="">
+    <section aria-label={UPDATES.title} className="pt-6" data-update-notice="">
       <div
         data-panel=""
-        className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 rounded-md border border-border bg-card py-1 ps-4 pe-1"
+        className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 rounded-lg border border-border bg-card py-1 ps-4 pe-1 shadow-lift"
       >
         <span className="flex min-h-target items-center">
           <Icon name="circle-arrow-up" className="text-info" />

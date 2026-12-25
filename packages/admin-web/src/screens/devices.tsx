@@ -1,4 +1,4 @@
-/** Answers (constitution X): Is it synced? What went wrong, and what do I do? */
+/** Devices inventory: sortable, filterable, virtualized data table with slide-over inspector. */
 import { count } from "@obsidockd/ui";
 import {
   bannerModel,
@@ -58,7 +58,6 @@ function DeviceDetails({
 }: {
   readonly row: DeviceRowVm;
   readonly known: boolean;
-  /** The version of the server, when this device's plugin is older than it. Null: it is not. */
   readonly server: string | null;
 }): ReactNode {
   return (
@@ -145,7 +144,6 @@ export function RenameDevice({
 export function Devices(): ReactNode {
   const app = useApp();
   const facts = useFacts();
-  /** The server's version. A device whose plugin is older is marked, calmly: it still syncs. */
   const { version } = facts.settings;
   const { server } = facts;
   const [adding, setAdding] = useState(false);
@@ -214,12 +212,14 @@ export function Devices(): ReactNode {
     return (
       <>
         <td className="flex min-w-0 items-center gap-3">
-          <Icon name={row.icon} className="text-muted-foreground" />
+          <span className="flex size-[32px] flex-none items-center justify-center rounded-sm border border-border bg-muted">
+            <Icon name={row.icon} size="small" className="text-muted-foreground" />
+          </span>
           <span className="min-w-0">
             <button
               type="button"
               onClick={() => setShown(row.id)}
-              className="text-start font-medium after:absolute after:inset-0 after:content-[''] hover:underline"
+              className="text-start font-semibold after:absolute after:inset-0 after:content-[''] hover:underline"
             >
               {row.name}
             </button>
@@ -299,7 +299,7 @@ export function Devices(): ReactNode {
       {rows.length > 8 ? (
         <div className="grid gap-1 pb-4">
           <SearchField label="Find a device" value={find} onValue={setFind} />
-          <p role="status" className="text-sm text-muted-foreground">
+          <p role="status" className="text-sm text-muted-foreground tabular-nums">
             {list.length === rows.length
               ? `${count(rows.length)} devices`
               : `${count(list.length)} of ${count(rows.length)} devices`}
@@ -311,9 +311,9 @@ export function Devices(): ReactNode {
           aria-label="The devices and where each one stands"
           aria-rowcount={list.length + 1}
           data-panel=""
-          className="block rounded-md border border-border bg-card"
+          className="block overflow-hidden rounded-lg border border-border bg-card shadow-lift"
         >
-          <thead className="block">
+          <thead className="block bg-muted">
             <tr className={cn(GRID, "border-b border-border px-4 max-sm:sr-only")}>
               {table.getFlatHeaders().map((h) => {
                 const sorted = h.column.getIsSorted();
@@ -326,12 +326,12 @@ export function Devices(): ReactNode {
                     <button
                       type="button"
                       onClick={h.column.getToggleSortingHandler()}
-                      className="flex min-h-target min-w-target items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground"
+                      className="flex min-h-target min-w-target items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground"
                     >
                       {String(h.column.columnDef.header)}
                       <Icon
                         name={sorted === "desc" ? "arrow-down" : "arrow-up"}
-                        size="small"
+                        size="tiny"
                         className={cn(sorted === false ? "opacity-0" : "")}
                       />
                     </button>
@@ -421,7 +421,7 @@ function Lines({
     getItemKey: (i) => list[i]?.key ?? i,
     initialRect: { width: 0, height: 900 },
   });
-  const look = cn(GRID, "relative px-4 py-row hover:bg-accent");
+  const look = cn(GRID, "relative px-4 py-row hover:bg-hover");
   if (!long) {
     return (
       <tbody className="rows block">

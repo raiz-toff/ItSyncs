@@ -41,7 +41,7 @@ export function ShortcutSheet({
                 {s.keys.split(" ").map((k) => (
                   <kbd
                     key={k}
-                    className="rounded-sm border border-input bg-muted px-2 font-mono text-sm"
+                    className="rounded-xs border border-border bg-muted px-2 py-1 font-mono text-xs font-medium"
                   >
                     {k}
                   </kbd>

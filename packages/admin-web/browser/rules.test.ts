@@ -49,12 +49,12 @@ const ONE_SCREEN = [
 ];
 
 const SET_IDS = [
-  "petrol-ice",
-  "obsidian-glass",
-  "slate-indigo",
-  "neutral-grey",
-  "warm-paper",
-  "fog-lamp",
+  "carbon-cyan",
+  "cobalt-slate",
+  "obsidian-violet",
+  "terminal-emerald",
+  "stone-copper",
+  "pure-monochrome",
 ];
 const setCall = (set: string): string =>
   `dispatchEvent(new StorageEvent("storage", { key: "itsyncs-appearance", newValue: JSON.stringify({ set: "${set}", motion: "reduce" }) }))`;
@@ -156,7 +156,7 @@ test("the devices are a real table, whatever its layout", async () => {
   assert.equal(roles.row, 9);
 });
 
-test("every set in light and dark colours the whole page in its own way", async () => {
+test("every theme in light and dark colours the whole page in its own way", async () => {
   const seen = new Map<string, string>();
   for (const set of SET_IDS) {
     for (const dark of [false, true]) {
@@ -174,7 +174,7 @@ test("every set in light and dark colours the whole page in its own way", async 
   assert.equal(seen.size, 12);
 });
 
-test("every set in light and dark: text 4.5:1, edges and icons 3:1", async () => {
+test("every theme in light and dark: text 4.5:1, edges and icons 3:1", async () => {
   const found = new Map<string, string[]>();
   for (const set of SET_IDS) {
     for (const dark of [false, true]) {
@@ -263,7 +263,7 @@ test("the rules find what is wrong", async () => {
   const faults: readonly (readonly [words: RegExp, code: string])[] = [
     [/padding of 10px/, "main.querySelector('[data-panel]').style.padding = '10px'"],
     [/gap of 20px/, "main.querySelector('.grid').style.gap = '20px'"],
-    [/radius of 12px/, "main.querySelector('[data-panel]').style.borderRadius = '12px'"],
+    [/radius of 18px/, "main.querySelector('[data-panel]').style.borderRadius = '18px'"],
     [/type of 14px/, "main.querySelector('h1').style.fontSize = '14px'"],
     [/target of/, "main.querySelector('button').style.cssText = 'min-height:20px;height:20px'"],
     [/primary actions/, "main.querySelector('[data-variant=plain]').dataset.variant = 'primary'"],

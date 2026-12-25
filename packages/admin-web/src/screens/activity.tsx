@@ -1,4 +1,4 @@
-/** What came in last, and what the server told. Answers (constitution X): Is it synced? */
+/** Recent sync activity stream and active server alerts rail. */
 import { relative } from "@obsidockd/ui";
 import { alertsModel } from "@obsidockd/ui-admin";
 import type { ReactNode } from "react";
@@ -14,7 +14,7 @@ export function Activity(): ReactNode {
   const { activity, server } = useFacts();
   const alerts = alertsModel(server).rows;
   return (
-    <div className="min-w-0 max-lg:pt-8">
+    <div className="min-w-0 max-lg:pt-6">
       <Section title="Activity">
         {activity === null || activity.length === 0 ? (
           <Panel className="p-4">
@@ -26,19 +26,26 @@ export function Activity(): ReactNode {
           <ul
             aria-label="Activity"
             data-panel=""
-            className="rows rounded-md border border-border bg-card"
+            className="rows overflow-hidden rounded-lg border border-border bg-card shadow-lift"
           >
             {activity.slice(0, MOST).map((a) => (
-              <li key={a.id} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 px-4 py-2">
-                <Icon name={ACTIVITY.kinds[a.kind].icon} className="text-muted-foreground" />
+              <li key={a.id} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 px-4 py-3">
+                <span className="flex size-[28px] items-center justify-center rounded-sm border border-border bg-muted">
+                  <Icon
+                    name={ACTIVITY.kinds[a.kind].icon}
+                    size="small"
+                    className="text-muted-foreground"
+                  />
+                </span>
                 <div className="min-w-0">
                   <p className="text-sm">
-                    <span className="font-medium">{a.by}</span> {ACTIVITY.kinds[a.kind].words}
+                    <span className="font-semibold">{a.by}</span>{" "}
+                    <span className="text-muted-foreground">{ACTIVITY.kinds[a.kind].words}</span>
                   </p>
                   <p>
                     <Path path={a.path} />
                   </p>
-                  <p className="text-sm text-muted-foreground">
+                  <p className="text-xs text-subtle">
                     <Time time={relative(a.at, server.clock)} />
                   </p>
                 </div>

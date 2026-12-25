@@ -62,7 +62,7 @@ function FileLine({
       href={hrefOf("history", file.id)}
       data-row=""
       aria-current={chosen ? "true" : undefined}
-      className="flex min-h-target items-center gap-3 px-4 py-row hover:bg-accent aria-[current=true]:bg-accent"
+      className="flex min-h-target items-center gap-3 px-4 py-row hover:bg-hover aria-[current=true]:bg-accent"
     >
       <Icon name={file.deleted ? "trash-2" : "file"} className="text-muted-foreground" />
       <span className="min-w-0 flex-1">
@@ -264,7 +264,7 @@ function Versions({ fileId }: { readonly fileId: string }): ReactNode {
       {vm.empty !== null ? <Empty text={vm.empty.text} /> : null}
       {vm.days.map(({ day, entries }) => (
         <section key={day} aria-label={day} className="pb-4">
-          <h3 className="pb-1 text-sm font-bold text-muted-foreground">{day}</h3>
+          <h3 className="pb-1 text-xs font-semibold text-subtle">{day}</h3>
           <Panel>
             <ol>
               {entries.map((entry) => (

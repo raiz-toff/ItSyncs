@@ -10,6 +10,22 @@ It is not made by Obsidian and not affiliated with Obsidian.
 
 **This is an early version. Keep a backup of your notes.**
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/images/overview-light.png">
+    <img src="docs/images/overview-dark.png" alt="ItSyncs Server Overview showing sync status, convergence timeline, and live activity">
+  </picture>
+</p>
+
+## Screens
+
+| Devices & instant QR pairing | Conflict diff & safe resolution |
+| --- | --- |
+| ![Devices inventory and QR pairing sheet](docs/images/devices-pairing-dark.png) | ![Unified text diff for conflict copies](docs/images/conflict-diff-dark.png) |
+| **Point-in-time file history** | **Themes & appearance settings** |
+| ![Split-pane file history and version timeline](docs/images/history-versions-light.png) | ![Six colour themes with live workspace previews](docs/images/themes-settings-dark.png) |
+
 ## Start here
 
 You need a computer that is always on, with Linux and Docker.

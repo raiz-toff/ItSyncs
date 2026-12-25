@@ -3,7 +3,6 @@
  * null, and then the page says less instead of guessing.
  */
 import type { DiskFacts, ServerFacts } from "@obsidockd/ui-admin";
-import type { SetId } from "../appearance.js";
 
 /** Two versions of one file that the server kept, because they could not be combined. */
 export interface ConflictFacts {
@@ -99,7 +98,7 @@ export interface SettingFacts {
   readonly deletesInOneGo: number | null;
   readonly deletesInOneDay: number | null;
   /** The colour set of this server for everybody who has chosen none. */
-  readonly defaultSet: SetId | null;
+  readonly defaultSet: string | null;
   /** Null or left out: the server tells nothing about newer versions, so the page shows nothing. */
   readonly update?: UpdateFacts | null;
   /** The command that makes a backup. Null or left out: an older server, which names none. */

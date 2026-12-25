@@ -7,22 +7,23 @@ import { Icon } from "./icon.js";
 
 const look = cva(
   [
-    "relative inline-flex min-h-target min-w-target items-center justify-center gap-2 rounded-sm text-base font-medium select-none",
-    "transition-[transform,opacity] duration-150 ease-ui motion-safe:active:scale-[0.98]",
+    "relative inline-flex min-h-target min-w-target items-center justify-center gap-2 rounded-sm text-base select-none",
+    "transition-[transform,opacity] duration-150 ease-ui motion-safe:active:scale-[0.985]",
     "aria-disabled:cursor-not-allowed aria-disabled:active:scale-100",
   ],
   {
     variants: {
       variant: {
         primary:
-          "border border-transparent bg-primary px-4 text-primary-foreground hover:bg-primary-hover active:bg-primary-pressed aria-disabled:border-input aria-disabled:bg-muted aria-disabled:text-muted-foreground",
+          "border border-transparent bg-primary px-4 font-semibold text-primary-foreground shadow-lift hover:bg-primary-hover active:bg-primary-pressed aria-disabled:border-input aria-disabled:bg-muted aria-disabled:text-muted-foreground",
         plain:
-          "border border-input bg-card px-4 text-foreground hover:bg-accent aria-disabled:border-dashed aria-disabled:bg-card aria-disabled:text-muted-foreground",
+          "border border-input bg-card px-4 font-medium text-foreground shadow-lift hover:bg-hover active:bg-muted aria-disabled:border-dashed aria-disabled:bg-card aria-disabled:text-muted-foreground",
         destructive:
-          "border border-transparent bg-destructive px-4 text-destructive-foreground aria-disabled:border-input aria-disabled:bg-muted aria-disabled:text-muted-foreground",
-        removes: "border border-input bg-card px-4 text-stopped hover:bg-stopped-soft",
-        quiet: "border border-transparent px-3 text-link hover:bg-accent",
-        icon: "border border-transparent text-muted-foreground hover:bg-accent hover:text-foreground",
+          "border border-transparent bg-destructive px-4 font-semibold text-destructive-foreground shadow-lift hover:opacity-95 aria-disabled:border-input aria-disabled:bg-muted aria-disabled:text-muted-foreground",
+        removes:
+          "border border-stopped-border bg-card px-4 font-medium text-stopped shadow-lift hover:bg-stopped-soft aria-disabled:border-dashed aria-disabled:text-muted-foreground",
+        quiet: "border border-transparent px-3 font-medium text-link hover:bg-hover",
+        icon: "border border-transparent text-muted-foreground hover:bg-hover hover:text-foreground",
       },
     },
     defaultVariants: { variant: "plain" },

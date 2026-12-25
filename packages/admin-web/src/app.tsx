@@ -2,7 +2,7 @@ import { ShortcutReader } from "@obsidockd/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { AppProvider, useApp } from "./app-state.js";
 import { Palette } from "./components/palette.js";
-import { Details, ListSkeleton, Problem } from "./components/parts.js";
+import { Details, ListSkeleton, Panel, Problem } from "./components/parts.js";
 import { Button } from "./components/ui/button.js";
 import { Skeleton } from "./components/ui/feedback.js";
 import type { AdminClient } from "./data/client.js";
@@ -46,26 +46,34 @@ const SCREENS: Readonly<Record<PageName, () => ReactNode>> = {
   settings: Settings,
 };
 
-/** How often the page asks again while somebody looks at it. */
 const ASK_AGAIN_MS = 20_000;
-/** How often it asks whether anything changed: a device that connects is shown within two seconds. */
 const CHECK_MS = 1_000;
 
 function Loading({ page }: { readonly page: PageName }): ReactNode {
+  if (page === "overview") {
+    return (
+      <div className="grid gap-6">
+        <h1 tabIndex={-1} className="sr-only">
+          {PAGES[page]}
+        </h1>
+        <Panel className="p-4 sm:p-6">
+          <div className="flex items-start gap-4">
+            <Skeleton className="size-[44px]" />
+            <div className="grid flex-1 gap-2">
+              <Skeleton className="h-[28px] w-[60%]" />
+              <Skeleton className="h-[20px] w-[78%]" />
+            </div>
+          </div>
+        </Panel>
+        <ListSkeleton label={LOADING.page} rows={5} />
+      </div>
+    );
+  }
   return (
     <>
-      <h1 tabIndex={-1} className="pb-4 text-xl font-bold tracking-tight outline-none">
+      <h1 tabIndex={-1} className="pb-6 text-xl font-semibold tracking-tight outline-none">
         {PAGES[page]}
       </h1>
-      {page === "overview" ? (
-        <div className="flex gap-4 pb-8">
-          <Skeleton className="size-[40px]" />
-          <div className="grid flex-1 gap-2">
-            <Skeleton className="h-[32px] w-[64%]" />
-            <Skeleton className="h-[20px] w-[80%]" />
-          </div>
-        </div>
-      ) : null}
       <ListSkeleton label={LOADING.page} rows={6} />
     </>
   );
@@ -84,7 +92,7 @@ function Screen(): ReactNode {
       snapshot.phase === "not-offered" ? NOT_OFFERED : snapshot.phase === "locked" ? LOCKED : null;
     return (
       <>
-        <h1 tabIndex={-1} className="pb-4 text-xl font-bold tracking-tight outline-none">
+        <h1 tabIndex={-1} className="pb-6 text-xl font-semibold tracking-tight outline-none">
           {known?.title ?? "The server can't be reached."}
         </h1>
         <Problem
@@ -115,7 +123,6 @@ function Screen(): ReactNode {
   );
 }
 
-/** Where the keyboard is after a change of page: at its title, so the next Tab is the first thing. */
 function usePageFocus(): void {
   const { route, snapshot } = useApp();
   const first = useRef(true);
@@ -128,7 +135,6 @@ function usePageFocus(): void {
     }
     if (!ready) return;
     window.scrollTo(0, 0);
-    // What was open gives the focus back when it closes. The title of the new page gets it after that.
     let tries = 0;
     const give = (): void => {
       tries += 1;
@@ -160,7 +166,6 @@ function Keys({ onShortcuts }: { readonly onShortcuts: () => void }): null {
         now.setPalette(!now.palette);
         return;
       }
-      // A dialog has the keyboard to itself.
       if (!now.singleKeys || document.querySelector("[role=dialog],[role=alertdialog]") !== null)
         return;
       const action = reader.read(e);
@@ -194,7 +199,6 @@ function Frame(): ReactNode {
     const checks = setInterval(() => {
       if (!document.hidden) void client.check();
     }, CHECK_MS);
-    // A window that was covered, or another tab, may have missed a change: it is asked for at once.
     const back = (): void => {
       if (!document.hidden) void client.check();
     };

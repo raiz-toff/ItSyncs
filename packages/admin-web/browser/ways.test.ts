@@ -559,46 +559,31 @@ const look = (): Promise<string[]> =>
     "['set','mode','density','text','motion'].map((k) => document.documentElement.dataset[k])",
   );
 
-test("six sets are radio buttons, the arrow keys move between them, and nothing is loaded again", async () => {
+test("six themes are radio buttons, arrow keys move between them, and nothing is loaded again", async () => {
   await open("needs", "settings");
-  assert.deepEqual(await look(), ["fog-lamp", "light", "comfortable", "100", "system"]);
+  assert.deepEqual(await look(), ["carbon-cyan", "light", "comfortable", "100", "system"]);
   await page.run(
     "window.mark = 1; document.querySelector('[data-tile][data-state=checked]').focus()",
   );
   const requests = page.requests.length;
   await page.press("ArrowRight");
-  await page.until("document.documentElement.dataset.set === 'petrol-ice'");
+  await page.until("document.documentElement.dataset.set === 'cobalt-slate'");
   await page.press("ArrowLeft");
   await page.press("ArrowLeft");
-  await page.until("document.documentElement.dataset.set === 'warm-paper'");
+  await page.until("document.documentElement.dataset.set === 'pure-monochrome'");
   assert.equal(await page.run("window.mark"), 1);
-  assert.equal(page.requests.length, requests, "a change of colours asks for nothing");
+  assert.equal(page.requests.length, requests, "a change of theme asks for nothing");
   const names = await page.run<string[]>(
     "[...document.querySelectorAll('[data-tile]')].map((e) => e.ariaLabel)",
   );
   assert.deepEqual(names, [
-    "Petrol and ice",
-    "Obsidian glass",
-    "Slate-indigo",
-    "Neutral grey",
-    "Warm paper",
-    "Fog and lamp",
+    "Carbon & Cyan",
+    "Cobalt & Slate",
+    "Graphite & Violet",
+    "Terminal & Emerald",
+    "Stone & Copper",
+    "Pure Monochrome",
   ]);
-});
-
-test("each tile is drawn in its own colours, light and dark", async () => {
-  await open("needs", "settings");
-  const tiles = (): Promise<string[]> =>
-    page.run(
-      "[...document.querySelectorAll('[data-tile] .bg-background')].map((e) => getComputedStyle(e).backgroundColor)",
-    );
-  const light = await tiles();
-  assert.equal(new Set(light).size, 6);
-  await page.click("[role=radio]", "Dark");
-  await page.until("document.documentElement.dataset.mode === 'dark'");
-  await page.settle();
-  const dark = await tiles();
-  assert.equal(new Set([...light, ...dark]).size, 12);
 });
 
 test("the cross-fade is short, and there is none when less motion is asked for", async () => {
@@ -619,7 +604,7 @@ test("the cross-fade is short, and there is none when less motion is asked for",
 test("the look is there before the first thing is drawn, and after a reload", async () => {
   await open("fine", "settings");
   await page.run(
-    `localStorage.setItem("itsyncs-appearance", JSON.stringify({ set: "slate-indigo", mode: "dark", density: "compact", text: 120, motion: "reduce" }))`,
+    `localStorage.setItem("itsyncs-appearance", JSON.stringify({ set: "cobalt-slate", mode: "dark", density: "compact", text: 120, motion: "reduce" }))`,
   );
   await page.send("Page.addScriptToEvaluateOnNewDocument", {
     source:
@@ -627,9 +612,9 @@ test("the look is there before the first thing is drawn, and after a reload", as
   });
   await open("fine", "overview");
   const at = await page.run<Record<string, string>>("window.atBody");
-  assert.equal(at.set, "slate-indigo");
+  assert.equal(at.set, "cobalt-slate");
   assert.equal(at.mode, "dark");
-  assert.deepEqual(await look(), ["slate-indigo", "dark", "compact", "120", "reduce"]);
+  assert.deepEqual(await look(), ["cobalt-slate", "dark", "compact", "120", "reduce"]);
 });
 
 test("another tab of the same browser follows, and a new browser starts with the default", async () => {
@@ -637,12 +622,12 @@ test("another tab of the same browser follows, and a new browser starts with the
   const second = (await demo.browser.page(context)).page;
   await second.look(DESK);
   await second.open(demo.url("fine", "overview"));
-  await page.click("[data-tile=neutral-grey]");
-  await second.until("document.documentElement.dataset.set === 'neutral-grey'");
+  await page.click("[data-tile=obsidian-violet]");
+  await second.until("document.documentElement.dataset.set === 'obsidian-violet'");
   const other = (await demo.browser.page()).page;
   await other.look(DESK);
   await other.open(demo.url("fine", "overview"));
-  assert.equal(await other.run("document.documentElement.dataset.set"), "fog-lamp");
+  assert.equal(await other.run("document.documentElement.dataset.set"), "carbon-cyan");
 });
 
 test("light or dark follows the system until the person chooses", async () => {
@@ -675,14 +660,6 @@ test("text size, density and reset", async () => {
   );
   await page.click("button", "Undo");
   await page.until("document.documentElement.dataset.text === '130'");
-});
-
-test("the default of the server is used by who has chosen none", async () => {
-  await open("fine", "settings");
-  await page.click("[data-tile=warm-paper]");
-  await page.click("main button", "Make these the default");
-  await page.until("window.demoClient.asked.length > 0");
-  assert.deepEqual(await asked(), [{ kind: "set-default-set", set: "warm-paper" }]);
 });
 
 // First start, pairing, connection

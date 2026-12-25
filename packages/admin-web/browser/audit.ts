@@ -11,7 +11,7 @@ export interface AuditOptions {
 }
 
 export function audit(options: AuditOptions): string[] {
-  const STEPS = [0, 4, 8, 12, 16, 32];
+  const STEPS = [0, 4, 8, 12, 16, 24, 32];
   const FONTS = [12, 13, 15, 17, 20, 24, 30];
   const PRESSED =
     "button, a[href], [role=radio], [role=switch], [role=menuitem], [role=slider], input:not([type=hidden])";
@@ -77,10 +77,11 @@ export function audit(options: AuditOptions): string[] {
         if (px !== 1 && !STEPS.includes(px)) problems.add(`gap of ${gap}: ${nameOf(e)}`);
       }
     }
-    // Two radii, and round things
+    // Four precision radii (4, 6, 8, 12), and pill/round shapes
     for (const corner of ["borderTopLeftRadius", "borderBottomRightRadius"] as const) {
       const px = parseFloat(s[corner]);
-      if (![0, 4, 8].includes(px) && px < 500) problems.add(`radius of ${s[corner]}: ${nameOf(e)}`);
+      if (![0, 4, 6, 8, 12].includes(px) && px < 500)
+        problems.add(`radius of ${s[corner]}: ${nameOf(e)}`);
     }
     // The steps of the type
     const ownText = [...e.childNodes].some(

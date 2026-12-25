@@ -1,4 +1,4 @@
-/** What differs, with a sign, a word for screen readers, and a colour. Never the colour alone. */
+/** Unified diff views with sign prefix, screen-reader prefix, and semantic highlight. */
 import { plural } from "@obsidockd/ui";
 import type { ReactNode } from "react";
 import { cn } from "../lib/cn.js";
@@ -11,7 +11,6 @@ const SIGN = {
   new: { sign: "+", word: "Only in the conflict copy: ", look: "bg-good-soft" },
 } as const;
 
-/** The two texts in one column, so it can be read on a phone. */
 export function TextDiff({
   server,
   copy,
@@ -19,7 +18,6 @@ export function TextDiff({
 }: {
   readonly server: string;
   readonly copy: string;
-  /** Said to a screen reader before a line that only one of them has. */
   readonly only?: { readonly from: string; readonly to: string };
 }): ReactNode {
   const words = { same: "", gone: only.from, new: only.to };
@@ -27,7 +25,7 @@ export function TextDiff({
   return (
     <section
       aria-label="What differs"
-      className="overflow-hidden rounded-md border border-border bg-card font-mono text-sm"
+      className="overflow-hidden rounded-lg border border-border bg-card font-mono text-sm shadow-lift"
     >
       <ul>
         {rows.map((row, i) =>
@@ -35,7 +33,7 @@ export function TextDiff({
             <li
               // biome-ignore lint/suspicious/noArrayIndexKey: a gap has no other name
               key={`gap-${i}`}
-              className="bg-muted px-3 py-1 text-muted-foreground"
+              className="border-y border-border bg-muted px-3 py-1 text-xs text-muted-foreground"
             >
               Lines that are the same
             </li>
@@ -43,7 +41,7 @@ export function TextDiff({
             <li
               key={row.key}
               className={cn(
-                "grid grid-cols-[16px_minmax(0,1fr)] gap-x-2 px-3",
+                "grid grid-cols-[16px_minmax(0,1fr)] gap-x-2 px-3 py-1",
                 SIGN[row.kind].look,
               )}
               data-diff={row.kind}
@@ -78,7 +76,7 @@ function Marked({
           <span
             // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one name have no other name
             key={i}
-            className={p.kind === "same" ? "" : cn("underline", SIGN[p.kind].look)}
+            className={p.kind === "same" ? "" : cn("rounded-xs px-1 underline", SIGN[p.kind].look)}
           >
             {p.text}
           </span>
@@ -87,7 +85,6 @@ function Marked({
   );
 }
 
-/** Two names, each with what it is, and with the letters that differ marked. */
 export function NameDiff({
   from,
   to,
@@ -104,8 +101,8 @@ export function NameDiff({
           ["new", to],
         ] as const
       ).map(([kind, side]) => (
-        <div key={kind} className="grid gap-1 px-4 py-3 sm:grid-cols-[120px_minmax(0,1fr)]">
-          <dt className="font-medium">{side.label}</dt>
+        <div key={kind} className="grid gap-1 px-4 py-3 sm:grid-cols-[128px_minmax(0,1fr)]">
+          <dt className="text-sm font-semibold text-muted-foreground">{side.label}</dt>
           <dd className="grid gap-1">
             <Marked parts={parts} kind={kind} />
             <span className="measure text-sm text-muted-foreground">{side.about}</span>
@@ -116,7 +113,6 @@ export function NameDiff({
   );
 }
 
-/** Which names go, which change, and how many stay: in a question before anything is done. */
 export function DiffNames({
   gone = [],
   moreGone = 0,
@@ -148,7 +144,7 @@ export function DiffNames({
     </ul>
   );
   return (
-    <div className="mt-4 rounded-md border border-border bg-card px-3 py-2">
+    <div className="mt-4 rounded-md border border-border bg-muted px-3 py-2">
       {gone.length === 0 ? null : list(gone, "gone", moreGone)}
       {changed.length === 0 ? null : list(changed, "changed", moreChanged)}
       {kept === 0 ? null : (

@@ -1,6 +1,5 @@
 /**
- * Dialog, sheet and confirmation. A sheet comes from the end of the page, and from the bottom on a
- * phone. Each keeps the focus inside, closes with Esc, and gives the focus back.
+ * Dialog, side sheet, and confirmation modal with crisp 1px hairline framing.
  */
 import { AlertDialog, Dialog } from "radix-ui";
 import { type ReactNode, useRef } from "react";
@@ -8,7 +7,7 @@ import { cn } from "../../lib/cn.js";
 import { Button } from "./button.js";
 import { Icon } from "./icon.js";
 
-/** Gives the focus back to where it was. These dialogs have no button of their own that opened them. */
+/** Restores focus to the trigger element when controlled dialogs close. */
 export function useGiveBack(): {
   readonly keep: () => void;
   readonly give: (e: Event) => void;
@@ -29,16 +28,16 @@ const SCRIM =
   "fixed inset-0 z-40 bg-scrim data-[state=open]:animate-in data-[state=closed]:animate-out";
 
 const SHEET = [
-  "fixed z-50 flex flex-col bg-popover text-popover-foreground shadow-float outline-none",
-  "inset-x-0 bottom-0 max-h-[92dvh] rounded-t-md data-[state=open]:animate-rise data-[state=closed]:animate-sink",
-  "sm:inset-y-0 sm:start-auto sm:end-0 sm:max-h-none sm:w-[440px] sm:max-w-[92vw] sm:rounded-none",
+  "fixed z-50 flex flex-col border-border bg-popover text-popover-foreground shadow-float outline-none",
+  "inset-x-0 bottom-0 max-h-[92dvh] rounded-t-lg border-t data-[state=open]:animate-rise data-[state=closed]:animate-sink",
+  "sm:inset-y-0 sm:start-auto sm:end-0 sm:max-h-none sm:w-[460px] sm:max-w-[92vw] sm:rounded-none sm:border-t-0 sm:border-s",
   "sm:data-[state=open]:animate-slide sm:data-[state=closed]:animate-unslide",
 ].join(" ");
 
 const CENTRE = [
-  "fixed z-50 flex flex-col bg-popover text-popover-foreground shadow-float outline-none",
-  "inset-x-0 bottom-0 max-h-[92dvh] rounded-t-md data-[state=open]:animate-rise data-[state=closed]:animate-sink",
-  "sm:inset-x-0 sm:top-[12dvh] sm:bottom-auto sm:mx-auto sm:max-h-[80dvh] sm:w-[480px] sm:rounded-md",
+  "fixed z-50 flex flex-col border-border bg-popover text-popover-foreground shadow-float outline-none",
+  "inset-x-0 bottom-0 max-h-[92dvh] rounded-t-lg border-t data-[state=open]:animate-rise data-[state=closed]:animate-sink",
+  "sm:inset-x-0 sm:top-[12dvh] sm:bottom-auto sm:mx-auto sm:max-h-[80dvh] sm:w-[480px] sm:rounded-lg sm:border",
   "sm:data-[state=open]:animate-pop sm:data-[state=closed]:animate-unpop",
 ].join(" ");
 
@@ -46,7 +45,6 @@ interface PanelProps {
   readonly open: boolean;
   readonly onClose: () => void;
   readonly title: string;
-  /** Read after the title. Null when the content says it. */
   readonly about?: string | null;
   readonly children: ReactNode;
   readonly footer?: ReactNode;
@@ -72,7 +70,6 @@ export function Sheet({
           data-level="sheet"
           onCloseAutoFocus={back.give}
           onOpenAutoFocus={(e) => {
-            // A form starts in its first field. Anything else starts at its title.
             back.keep();
             const box = e.currentTarget as HTMLElement;
             const field = box.querySelector<HTMLElement>("form input");
@@ -81,8 +78,8 @@ export function Sheet({
           }}
           {...(about === null ? { "aria-describedby": undefined } : {})}
         >
-          <div className="flex items-center gap-2 border-b border-border py-1 ps-4 pe-1">
-            <Dialog.Title className="min-w-0 flex-1 text-md font-bold">{title}</Dialog.Title>
+          <div className="flex items-center gap-2 border-b border-border py-2 ps-4 pe-2">
+            <Dialog.Title className="min-w-0 flex-1 text-md font-semibold">{title}</Dialog.Title>
             <Dialog.Close asChild>
               <Button variant="icon">
                 <Icon name="x" />
@@ -91,7 +88,7 @@ export function Sheet({
             </Dialog.Close>
           </div>
           {about === null ? null : (
-            <Dialog.Description className="measure px-4 pt-3 text-muted-foreground">
+            <Dialog.Description className="measure px-4 pt-3 text-sm text-muted-foreground">
               {about}
             </Dialog.Description>
           )}
@@ -116,14 +113,13 @@ export interface ConfirmProps {
   readonly more?: ReactNode;
   readonly safe: string;
   readonly act: string;
-  /** True: the action removes something. Then it stands far from the safe choice. */
+  /** True when the action removes data; separates the destructive button from the safe cancel choice. */
   readonly destructive: boolean;
   readonly busy?: boolean;
   readonly onSafe: () => void;
   readonly onAct: () => void;
 }
 
-/** The question before something that matters. The first focus is on the way out. */
 export function Confirm(p: ConfirmProps): ReactNode {
   const safe = useRef<HTMLButtonElement>(null);
   const back = useGiveBack();
@@ -161,8 +157,8 @@ export function Confirm(p: ConfirmProps): ReactNode {
             safe.current?.focus();
           }}
         >
-          <div className="min-h-0 overflow-y-auto p-4" data-scroll="">
-            <AlertDialog.Title className="text-lg font-bold">{p.title}</AlertDialog.Title>
+          <div className="min-h-0 overflow-y-auto p-6" data-scroll="">
+            <AlertDialog.Title className="text-lg font-semibold">{p.title}</AlertDialog.Title>
             <AlertDialog.Description asChild>
               <div className="measure grid gap-2 pt-2 text-muted-foreground">
                 {p.body.map((line) => (

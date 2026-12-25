@@ -3,7 +3,7 @@ import { cn } from "../../lib/cn.js";
 import { Icon } from "./icon.js";
 
 const BOX =
-  "min-h-target w-full min-w-0 rounded-sm border border-input bg-card px-3 text-base text-foreground placeholder:text-subtle";
+  "min-h-target w-full min-w-0 rounded-sm border border-input bg-card px-3 text-base text-foreground shadow-lift placeholder:text-subtle";
 
 export function Input({ className, ...rest }: ComponentProps<"input">): ReactNode {
   return <input data-slot="input" className={cn(BOX, className)} {...rest} />;
@@ -32,7 +32,7 @@ export function Field({
   ].filter((x) => x !== null);
   return (
     <div className={cn("grid gap-1", className)}>
-      <label htmlFor={id} className="font-medium">
+      <label htmlFor={id} className="text-sm font-semibold text-foreground">
         {label}
         {required === true ? (
           <span className="font-normal text-muted-foreground"> (required)</span>
@@ -49,8 +49,12 @@ export function Field({
         {...rest}
       />
       {problem === null ? null : (
-        <p id={`${id}-problem`} role="alert" className="measure flex gap-2 text-stopped">
-          <Icon name="triangle-alert" />
+        <p
+          id={`${id}-problem`}
+          role="alert"
+          className="measure flex items-start gap-2 pt-1 text-sm text-stopped"
+        >
+          <Icon name="triangle-alert" size="small" />
           <span>{problem}</span>
         </p>
       )}
@@ -74,8 +78,8 @@ export function SearchField({
   readonly onValue: (value: string) => void;
 }): ReactNode {
   return (
-    <label className="flex min-h-target items-center rounded-sm border border-input bg-card focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
-      <Icon name="search" className="ms-3 text-muted-foreground" />
+    <label className="flex min-h-target items-center rounded-sm border border-input bg-card shadow-lift focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
+      <Icon name="search" size="small" className="ms-3 text-muted-foreground" />
       <input
         type="search"
         aria-label={label}

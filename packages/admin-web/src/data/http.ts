@@ -30,7 +30,6 @@ import {
   type StorageFacts,
   type VaultFacts,
 } from "@obsidockd/ui-admin";
-import { SETS } from "../appearance.js";
 import type {
   AdminClient,
   Answer,
@@ -460,7 +459,7 @@ function settingsOf(row: Json): SettingFacts {
     keepsEveryVersion: row.keepsEveryVersion === true,
     deletesInOneGo: num(row.deletesInOneGo),
     deletesInOneDay: num(row.deletesInOneDay),
-    defaultSet: SETS.find((set) => set.id === row.defaultSet)?.id ?? null,
+    defaultSet: text(row.defaultSet),
     update: updateOf(row.update),
     backup: backupOf(row.backup),
   };

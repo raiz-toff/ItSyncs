@@ -1,4 +1,4 @@
-/** The parts every screen is made of: the head of a page, panels, rows, states and times. */
+/** Shared structural building blocks: page headers, elevated panels, hairline rows, and states. */
 import type { BadgeVm, IconName, StateText, TimeText, Tone } from "@obsidockd/ui";
 import type { ReactNode } from "react";
 import { cn } from "../lib/cn.js";
@@ -16,9 +16,9 @@ export function PageHead({
   readonly action?: ReactNode;
 }): ReactNode {
   return (
-    <div data-head="" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pb-4">
+    <div data-head="" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pb-6">
       <div className="min-w-0">
-        <h1 tabIndex={-1} className="measure text-xl font-bold tracking-tight outline-none">
+        <h1 tabIndex={-1} className="measure text-xl font-semibold tracking-tight outline-none">
           {title}
         </h1>
         {lead === null ? null : <p className="measure pt-1 text-muted-foreground">{lead}</p>}
@@ -40,7 +40,7 @@ export function Section({
   return (
     <section aria-label={title} className="section">
       <div className="flex min-h-target flex-wrap items-center justify-between gap-x-4 pb-1">
-        <h2 className="text-md font-bold">{title}</h2>
+        <h2 className="text-md font-semibold tracking-tight">{title}</h2>
         {action}
       </div>
       {children}
@@ -56,7 +56,10 @@ export function Panel({
   readonly className?: string;
 }): ReactNode {
   return (
-    <div data-panel="" className={cn("rounded-md border border-border bg-card", className)}>
+    <div
+      data-panel=""
+      className={cn("rounded-lg border border-border bg-card shadow-lift", className)}
+    >
       {children}
     </div>
   );
@@ -70,7 +73,11 @@ export function Rows({
   readonly label: string;
 }): ReactNode {
   return (
-    <ul aria-label={label} data-panel="" className="rows rounded-md border border-border bg-card">
+    <ul
+      aria-label={label}
+      data-panel=""
+      className="rows overflow-hidden rounded-lg border border-border bg-card shadow-lift"
+    >
       {children}
     </ul>
   );
@@ -79,8 +86,8 @@ export function Rows({
 const LINE = "grid min-h-target items-center gap-x-3 px-4 py-row";
 
 /**
- * One line for one thing: what it is, one short reason, what stands at its end, and at most one
- * action, which is always in the last column.
+ * Single entity row: leading icon, title + concise subtitle, trailing metadata, and a single
+ * aligned action column.
  */
 export function Row({
   icon = null,
@@ -99,10 +106,8 @@ export function Row({
   readonly sub?: ReactNode;
   readonly end?: ReactNode;
   readonly action?: ReactNode;
-  /** The whole line opens something. */
   readonly open?: (() => void) | null;
   readonly openLabel?: string;
-  /** Inside a list that has its own items. */
   readonly as?: "li" | "div";
 }): ReactNode {
   const words = (
@@ -135,7 +140,7 @@ export function Row({
           data-row=""
           aria-label={openLabel}
           onClick={open}
-          className={cn(LINE, columns, "w-full text-start hover:bg-accent")}
+          className={cn(LINE, columns, "w-full text-start hover:bg-hover")}
         >
           {words}
           {tail}
@@ -170,7 +175,7 @@ export function Time({ time }: { readonly time: TimeText | null }): ReactNode {
   );
 }
 
-/** A path: the folder stands back, the name does not. The whole of it can be read and copied. */
+/** File path with recessed folder prefix and prominent filename. */
 export function Path({ path }: { readonly path: string }): ReactNode {
   const at = path.lastIndexOf("/") + 1;
   return (
@@ -181,7 +186,7 @@ export function Path({ path }: { readonly path: string }): ReactNode {
   );
 }
 
-/** What happened, what is kept, what to do. Always in this order, and never a part alone. */
+/** What happened, what is kept safe, and what to do next. */
 export function StateWords({ text }: { readonly text: StateText }): ReactNode {
   return (
     <div className="measure grid gap-2">
@@ -192,7 +197,6 @@ export function StateWords({ text }: { readonly text: StateText }): ReactNode {
   );
 }
 
-/** A thing the address names that is not there: what that means, and the way back. */
 export function NotFound({
   what,
   back,
@@ -206,15 +210,15 @@ export function NotFound({
     <div
       role="status"
       data-panel=""
-      className="grid justify-items-start gap-4 rounded-md border border-dashed border-input px-4 py-8"
+      className="grid justify-items-start gap-4 rounded-lg border border-dashed border-input bg-card px-4 py-8"
     >
       <div className="measure grid gap-2">
-        <p className="font-medium">{what}</p>
+        <p className="font-semibold">{what}</p>
         <p className="text-muted-foreground">Nothing was changed.</p>
       </div>
       <a
         href={href}
-        className="inline-flex min-h-target items-center gap-1 rounded-sm border border-input bg-card px-4 font-medium hover:bg-accent"
+        className="inline-flex min-h-target items-center gap-1 rounded-sm border border-input bg-card px-4 font-medium shadow-lift hover:bg-hover"
       >
         {back}
       </a>
@@ -222,18 +226,15 @@ export function NotFound({
   );
 }
 
-/**
- * Raw codes, file names and commands, for whoever helps with a problem. Closed until it is asked
- * for, and always under the same heading. Nothing here is needed to use the page.
- */
+/** Collapsible technical support diagnostics, hidden until requested. */
 export function Details({ lines }: { readonly lines: readonly string[] }): ReactNode {
   return (
-    <details className="group rounded-sm border border-border">
-      <summary className="flex min-h-target cursor-pointer list-none items-center gap-2 px-3 text-sm font-medium text-muted-foreground [&::-webkit-details-marker]:hidden">
+    <details className="group overflow-hidden rounded-md border border-border bg-card">
+      <summary className="flex min-h-target cursor-pointer list-none items-center gap-2 px-3 text-sm font-medium text-muted-foreground hover:bg-hover hover:text-foreground [&::-webkit-details-marker]:hidden">
         <Chevron className="group-open:rotate-90" />
         Details for support
       </summary>
-      <ul className="grid gap-2 border-t border-border px-3 py-3">
+      <ul className="grid gap-2 border-t border-border bg-muted px-3 py-3">
         {lines.map((line) => (
           <li key={line} className="measure font-mono text-sm break-words" dir="ltr" translate="no">
             {line}
@@ -243,6 +244,7 @@ export function Details({ lines }: { readonly lines: readonly string[] }): React
     </details>
   );
 }
+
 export function Empty({
   text,
   action = null,
@@ -253,7 +255,7 @@ export function Empty({
   return (
     <div
       data-panel=""
-      className="grid justify-items-start gap-4 rounded-md border border-dashed border-input px-4 py-8"
+      className="grid justify-items-start gap-4 rounded-lg border border-dashed border-input bg-card px-4 py-8"
     >
       <p className="measure text-muted-foreground">{text}</p>
       {action}
@@ -272,11 +274,11 @@ export function Problem({
     <div
       role="alert"
       data-panel=""
-      className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-4 rounded-md border border-attention-border bg-card p-4"
+      className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-4 rounded-lg border border-attention-border bg-card p-4 shadow-lift"
     >
       <Icon name="triangle-alert" className="text-attention" />
       <div className="measure grid gap-2">
-        <p className="font-medium">{text.what}</p>
+        <p className="font-semibold">{text.what}</p>
         <p className="text-muted-foreground">{text.safe}</p>
         <p className="text-muted-foreground">{text.todo}</p>
       </div>
@@ -294,8 +296,8 @@ export function KeyValues({
     <dl className="rows">
       {rows.map(([name, value]) => (
         <div key={name} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2">
-          <dt className="text-muted-foreground">{name}</dt>
-          <dd className="min-w-0 tabular-nums">{value}</dd>
+          <dt className="text-sm text-muted-foreground">{name}</dt>
+          <dd className="min-w-0 font-medium tabular-nums">{value}</dd>
         </div>
       ))}
     </dl>
@@ -312,7 +314,7 @@ export function WordBadge({ badge }: { readonly badge: BadgeVm }): ReactNode {
   );
 }
 
-/** The shape of a list that is loading. Its first line says in words what is loading. */
+/** Fixed-height list placeholder matching `Rows` geometry to eliminate layout shift. */
 export function ListSkeleton({
   label,
   rows = 4,
@@ -321,7 +323,11 @@ export function ListSkeleton({
   readonly rows?: number;
 }): ReactNode {
   return (
-    <div role="status" data-panel="" className="rows rounded-md border border-border bg-card">
+    <div
+      role="status"
+      data-panel=""
+      className="rows overflow-hidden rounded-lg border border-border bg-card shadow-lift"
+    >
       <div className="flex min-h-target items-center gap-3 px-4 py-row text-muted-foreground">
         <Icon name="refresh-cw" className="animate-turn" />
         <span className="flex min-h-[32px] items-center">{label}</span>

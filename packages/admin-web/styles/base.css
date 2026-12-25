@@ -1,41 +1,45 @@
 /*
- * Sizes, spacing and motion. They are the same in every colour set. Colours stand in sets.css.
+ * Typography, spacing grid, corner radii, layout metrics, and motion tokens.
  */
 
 :root {
   color-scheme: light dark;
 
   --ui-font-sans:
-    "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans",
-    sans-serif;
+    "Inter", "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", system-ui,
+    Roboto, "Noto Sans", sans-serif;
   --ui-font-mono:
-    "Atkinson Hyperlegible Mono", ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas,
-    monospace;
+    "JetBrains Mono", "Geist Mono", "SF Mono", "Cascadia Code", "Cascadia Mono", ui-monospace,
+    Menlo, Consolas, monospace;
 
-  /* 4 px grid, five steps: in a group, in a row, around a row, around a panel, between groups */
+  /* 4 px / 8 px precision architectural spacing grid (kept in px so text zoom preserves rhythm) */
   --ui-space-1: 4px;
   --ui-space-2: 8px;
   --ui-space-3: 12px;
   --ui-space-4: 16px;
+  --ui-space-6: 24px;
   --ui-space-8: 32px;
 
-  --ui-radius-s: 4px;
+  /* Precision radii: micro tags (4), controls (6), cards/alerts (8), elevated panels/modals (12) */
+  --ui-radius-xs: 4px;
+  --ui-radius-s: 6px;
   --ui-radius-m: 8px;
+  --ui-radius-l: 12px;
 
   --ui-duration-fast: 150ms;
-  --ui-duration-base: 200ms;
-  --ui-duration-slow: 250ms;
+  --ui-duration-base: 180ms;
+  --ui-duration-slow: 220ms;
   --ui-ease: cubic-bezier(0.2, 0, 0, 1);
-  --ui-spin: 1.2s;
+  --ui-spin: 1.1s;
 
-  /* What can be pressed, and the space over and under a row */
+  /* Minimum press target (44 px comfortable / touch, 36 px compact pointer) and row padding */
   --ui-target: 44px;
   --ui-row-y: 12px;
 
-  --ui-sidebar-width: 232px;
-  --ui-content-max: 880px;
+  --ui-sidebar-width: 248px;
+  --ui-content-max: 1120px;
 
-  /* The logo keeps its own colours (petrol and ice) in every set. Only light or dark changes. */
+  /* The ItSyncs two-band sync loop mark keeps its Petrol & Ice brand colours in Light and Dark. */
   --logo-a: light-dark(#1b7686, #7fd0dd);
   --logo-a-shade: light-dark(#0a3843, #3a9bad);
   --logo-a-rim: light-dark(#2f90a1, #a3dce5);
@@ -45,11 +49,11 @@
   --logo-b-rim: light-dark(#1b7686, #7fd0dd);
 }
 
-/* Compact is for a mouse. A finger keeps 44 px. */
+/* Compact density is for a fine pointer; touch devices retain 44 px targets. */
 @media (pointer: fine) {
   :root[data-density="compact"] {
     --ui-target: 36px;
-    --ui-row-y: 4px;
+    --ui-row-y: 8px;
   }
 }
 

@@ -1,5 +1,6 @@
 import { DropdownMenu } from "radix-ui";
 import { type ReactNode, useRef } from "react";
+import { cn } from "../../lib/cn.js";
 import { Button } from "./button.js";
 import { Icon } from "./icon.js";
 
@@ -7,11 +8,11 @@ export interface MenuItem {
   readonly label: string;
   readonly run: () => void;
   readonly off?: string | null;
-  /** Stands apart from the others, and only opens a question. */
+  /** Separated from safe actions and opens a confirmation dialog. */
   readonly removes?: boolean;
 }
 
-/** The other actions of a row: one button, always in the same place. */
+/** Row overflow actions menu, anchored consistently in the trailing action column. */
 export function RowMenu({
   label,
   items,
@@ -20,7 +21,7 @@ export function RowMenu({
   readonly items: readonly MenuItem[];
 }): ReactNode {
   const item =
-    "flex min-h-target cursor-pointer items-center rounded-sm px-3 outline-none data-[highlighted]:bg-accent data-[disabled]:text-muted-foreground";
+    "flex min-h-target cursor-pointer items-center rounded-sm px-3 text-sm font-medium outline-none data-[highlighted]:bg-hover data-[disabled]:text-muted-foreground";
   const chosen = useRef<(() => void) | null>(null);
   return (
     <DropdownMenu.Root modal={false}>
@@ -36,12 +37,11 @@ export function RowMenu({
           sideOffset={4}
           collisionPadding={8}
           onCloseAutoFocus={() => {
-            // First the button has the focus again, so what opens now can give it back to it.
             const run = chosen.current;
             chosen.current = null;
             if (run !== null) setTimeout(run, 0);
           }}
-          className="z-30 min-w-[200px] rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-float data-[state=open]:animate-pop"
+          className="z-30 min-w-[208px] rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-float data-[state=open]:animate-pop"
         >
           {items.map((i) => (
             <div key={i.label}>
@@ -49,7 +49,10 @@ export function RowMenu({
                 <DropdownMenu.Separator className="my-4 h-px bg-border" />
               ) : null}
               <DropdownMenu.Item
-                className={item}
+                className={cn(
+                  item,
+                  i.removes === true ? "text-stopped data-[highlighted]:bg-stopped-soft" : "",
+                )}
                 onSelect={() => {
                   chosen.current = i.run;
                 }}
